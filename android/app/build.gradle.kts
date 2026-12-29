@@ -11,9 +11,8 @@ android {
         applicationId = "com.alice.voiceai"
         minSdk = 24
         targetSdk = 34
-        versionCode = 26
-        versionName = "2.6.0"
-
+        versionCode = 28
+        versionName = "2.8.0"
         val vercelUrl = (project.findProperty("VERCEL_APP_URL") as String?) ?: ""
         buildConfigField("String", "VERCEL_APP_URL", "\"$vercelUrl\"")
     }
@@ -21,24 +20,16 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
-            proguardFiles(
-                getDefaultProguardFile("proguard-android-optimize.txt"),
-                "proguard-rules.pro"
-            )
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
 
-    buildFeatures {
-        buildConfig = true
-    }
-
+    buildFeatures { buildConfig = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions {
-        jvmTarget = "17"
-    }
+    kotlinOptions { jvmTarget = "17" }
 }
 
 dependencies {

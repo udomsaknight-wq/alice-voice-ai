@@ -3,7 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>ALICE — Voice AI v2.6 Cloud</title>
+<title>ALICE — Voice AI v2.8</title>
+<link rel="icon" type="image/png" href="icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700&family=Prompt:wght@300;400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -17,8 +18,9 @@
     --indigo: #6366f1;
     --violet: #a855f7;
     --emerald: #10f5a8;
-    --amber: #ffb830;
-    --rose: #ff4d6d;
+    --orange: #ff7a00;
+    --orange-bright: #ff9d2e;
+    --rose: #ff3b5c;
     --text: #f0f7ff;
     --muted: #8ea4c8;
   }
@@ -69,13 +71,13 @@
   }
   .brand { display: flex; align-items: center; gap: 10px; }
   .brand-badge {
-    width: 36px; height: 36px; border-radius: 12px;
-    background: linear-gradient(135deg, rgba(56, 232, 255, 0.25), rgba(99, 102, 241, 0.35));
+    width: 38px; height: 38px; border-radius: 12px;
+    overflow: hidden;
     border: 1px solid var(--border-strong);
-    display: grid; place-items: center;
-    font-family: 'Orbitron', sans-serif; font-size: 12px; font-weight: 800; color: var(--cyan);
-    box-shadow: 0 0 18px rgba(56, 232, 255, 0.22);
+    box-shadow: 0 0 18px rgba(56, 232, 255, 0.28);
+    flex-shrink: 0;
   }
+  .brand-badge img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .brand-title { font-family: 'Orbitron', sans-serif; font-size: 15px; font-weight: 800; letter-spacing: 2.2px; }
   .brand-meta { display: flex; align-items: center; gap: 6px; font-size: 10.5px; color: var(--muted); margin-top: 2px; }
   .live-dot {
@@ -94,8 +96,8 @@
     font-size: 10.5px; font-weight: 600; color: var(--cyan);
     font-family: 'Orbitron', sans-serif; letter-spacing: 0.6px;
   }
-  .pill-chip.warn { color: var(--amber); border-color: rgba(255, 184, 48, 0.4); }
-  .pill-chip.err { color: var(--rose); border-color: rgba(255, 77, 109, 0.45); }
+  .pill-chip.warn { color: var(--orange-bright); border-color: rgba(255, 122, 0, 0.45); }
+  .pill-chip.err { color: var(--rose); border-color: rgba(255, 59, 92, 0.45); }
 
   .icon-btn {
     width: 38px; height: 38px; border-radius: 12px;
@@ -169,10 +171,10 @@
     border: 1px solid rgba(56, 232, 255, 0.28);
     transition: color 0.2s ease, border-color 0.2s ease;
   }
-  .orb-state.listening { color: var(--amber); border-color: rgba(255, 184, 48, 0.55); }
+  .orb-state.listening { color: var(--orange-bright); border-color: rgba(255, 122, 0, 0.65); box-shadow: 0 0 14px rgba(255, 122, 0, 0.35); }
   .orb-state.speaking { color: var(--emerald); border-color: rgba(16, 245, 168, 0.55); }
   .orb-state.thinking { color: var(--violet); border-color: rgba(168, 85, 247, 0.55); }
-  .orb-state.offline { color: var(--rose); border-color: rgba(255, 77, 109, 0.55); }
+  .orb-state.offline { color: var(--rose); border-color: rgba(255, 59, 92, 0.55); }
 
   .status-box {
     max-width: 460px;
@@ -184,11 +186,11 @@
   }
   .live-status { font-size: 15px; font-weight: 500; color: var(--text); line-height: 1.5; }
   .live-partial {
-    min-height: 22px; font-size: 13.5px; color: var(--amber); font-style: italic;
+    min-height: 22px; font-size: 13.5px; color: var(--orange-bright); font-style: italic;
     max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
   .live-caption {
-    width: 100%; max-width: 440px; min-height: 20px; max-height: 64px;
+    width: 100%; max-width: 440px; min-height: 20px; max-height: 68px;
     overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical;
     font-size: 12.5px; line-height: 1.55; color: var(--muted); padding: 0 8px;
     opacity: 0; transition: opacity 0.25s ease;
@@ -251,11 +253,6 @@
   .toggle-switch.on { background: rgba(56, 232, 255, 0.45); border-color: var(--cyan); }
   .toggle-switch.on::after { transform: translateX(20px); background: var(--cyan); }
 
-  .hint-box {
-    font-size: 12px; color: var(--muted); line-height: 1.55; padding: 10px 12px; border-radius: 12px;
-    background: rgba(56, 232, 255, 0.06); border: 1px solid rgba(56, 232, 255, 0.16);
-  }
-
   .btn {
     border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
     font-family: 'Prompt', sans-serif; font-size: 13px; font-weight: 500;
@@ -266,31 +263,129 @@
   .btn:active { transform: scale(0.96); }
   .btn:disabled { opacity: 0.5; pointer-events: none; }
   .btn.primary { background: linear-gradient(135deg, #38e8ff, #4f6bff); color: #030917; border-color: transparent; font-weight: 600; }
-  .btn.danger { background: linear-gradient(135deg, #ff4d6d, #e11d48); color: #fff; border-color: transparent; font-weight: 600; }
   .btn.ghost { background: rgba(255, 255, 255, 0.05); color: var(--muted); }
   .btn.sm { padding: 7px 12px; font-size: 12px; border-radius: 10px; }
 
+  /* MODERN BOTTOM DOCK (NEON ORANGE MIC + SLEEK STOP BUTTON) */
   .dock {
-    padding: 10px 18px calc(16px + env(safe-area-inset-bottom, 0px));
-    display: flex; align-items: center; justify-content: center; gap: 10px; flex-shrink: 0;
+    padding: 12px 18px calc(20px + env(safe-area-inset-bottom, 0px));
+    display: flex; align-items: center; justify-content: center; gap: 12px; flex-shrink: 0;
   }
+
   .mic-dock-pill {
-    flex: 1; max-width: 340px; height: 54px; border-radius: 999px;
-    border: 1.5px solid var(--border-strong);
-    background: linear-gradient(135deg, rgba(56, 232, 255, 0.18), rgba(99, 102, 241, 0.28));
-    backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
-    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.36), 0 0 20px rgba(56, 232, 255, 0.22);
-    color: #fff; font-family: 'Prompt', sans-serif; font-size: 15px; font-weight: 600;
-    cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 10px;
-    transition: all 0.18s ease;
+    position: relative;
+    flex: 1;
+    max-width: 340px;
+    height: 60px;
+    border-radius: 999px;
+    border: 1.5px solid rgba(56, 232, 255, 0.5);
+    background: linear-gradient(135deg, rgba(16, 30, 62, 0.88), rgba(28, 44, 92, 0.82));
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    box-shadow:
+      0 10px 30px rgba(0, 0, 0, 0.45),
+      inset 0 1px 1px rgba(255, 255, 255, 0.18),
+      0 0 22px rgba(56, 232, 255, 0.22);
+    color: #fff;
+    font-family: 'Prompt', sans-serif;
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: 0.3px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    overflow: hidden;
+    transition: all 0.26s cubic-bezier(0.22, 1, 0.36, 1);
   }
-  .mic-dock-pill:active { transform: scale(0.97); }
+  .mic-dock-pill:active { transform: scale(0.96); }
+
+  .mic-icon-ring {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: rgba(56, 232, 255, 0.16);
+    border: 1px solid rgba(56, 232, 255, 0.45);
+    display: grid;
+    place-items: center;
+    color: var(--cyan);
+    transition: all 0.26s ease;
+    flex-shrink: 0;
+  }
+
+  /* GLOWING NEON ORANGE STATE WHEN MIC IS ACTIVE */
   .mic-dock-pill.listening {
-    border-color: var(--amber);
-    background: linear-gradient(135deg, rgba(255, 184, 48, 0.25), rgba(245, 158, 11, 0.2));
-    box-shadow: 0 0 26px rgba(255, 184, 48, 0.45); color: #fff7e6;
+    border-color: #ff9d2e;
+    background: linear-gradient(135deg, #ff5e00 0%, #ff8c00 55%, #ffb300 100%);
+    color: #ffffff;
+    text-shadow: 0 1px 8px rgba(120, 35, 0, 0.55);
+    box-shadow:
+      0 0 18px rgba(255, 115, 0, 0.85),
+      0 0 42px rgba(255, 136, 0, 0.55),
+      inset 0 1px 2px rgba(255, 255, 255, 0.45);
+    animation: orangeNeonPulse 1.8s infinite ease-in-out;
   }
-  .stop-dock-pill { height: 54px; padding: 0 20px; border-radius: 999px; display: none; font-size: 14px; }
+  .mic-dock-pill.listening .mic-icon-ring {
+    background: rgba(255, 255, 255, 0.22);
+    border-color: rgba(255, 255, 255, 0.65);
+    color: #ffffff;
+    box-shadow: 0 0 14px rgba(255, 255, 255, 0.45);
+  }
+
+  @keyframes orangeNeonPulse {
+    0%, 100% {
+      box-shadow:
+        0 0 16px rgba(255, 115, 0, 0.82),
+        0 0 36px rgba(255, 136, 0, 0.48),
+        inset 0 1px 2px rgba(255, 255, 255, 0.45);
+    }
+    50% {
+      box-shadow:
+        0 0 26px rgba(255, 128, 0, 1),
+        0 0 58px rgba(255, 149, 0, 0.72),
+        inset 0 1px 3px rgba(255, 255, 255, 0.65);
+    }
+  }
+
+  /* MODERN SLEEK STOP SPEAKING BUTTON */
+  .stop-dock-pill {
+    height: 60px;
+    padding: 0 22px;
+    border-radius: 999px;
+    border: 1.5px solid rgba(255, 92, 122, 0.75);
+    background: linear-gradient(135deg, rgba(255, 38, 78, 0.92), rgba(190, 18, 60, 0.95));
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    box-shadow:
+      0 0 20px rgba(255, 46, 90, 0.6),
+      0 8px 24px rgba(0, 0, 0, 0.45),
+      inset 0 1px 2px rgba(255, 255, 255, 0.35);
+    color: #fff;
+    font-family: 'Prompt', sans-serif;
+    font-size: 14.5px;
+    font-weight: 600;
+    cursor: pointer;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    flex-shrink: 0;
+    transition: transform 0.14s ease, box-shadow 0.2s ease;
+    animation: stopPopIn 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .stop-dock-pill:active { transform: scale(0.94); }
+  .stop-sq {
+    width: 12px;
+    height: 12px;
+    border-radius: 3px;
+    background: #fff;
+    box-shadow: 0 0 8px rgba(255, 255, 255, 0.8);
+  }
+  @keyframes stopPopIn {
+    from { opacity: 0; transform: scale(0.86) translateX(8px); }
+    to { opacity: 1; transform: scale(1) translateX(0); }
+  }
 
   .toast {
     position: fixed; top: calc(64px + env(safe-area-inset-top, 0px)); left: 50%;
@@ -310,12 +405,12 @@
 <div class="app">
   <header class="topbar">
     <div class="brand">
-      <div class="brand-badge">AI</div>
+      <div class="brand-badge"><img src="icon.png" alt="ALICE"></div>
       <div>
         <div class="brand-title">ALICE</div>
         <div class="brand-meta">
           <span class="live-dot" id="netDot"></span>
-          <span id="metaSub">v2.6 • Cloud Voice</span>
+          <span id="metaSub">v2.8 • Natural Voice</span>
         </div>
       </div>
     </div>
@@ -348,7 +443,7 @@
         <div class="telemetry-bar">
           <span>☁️ <strong id="stCloud">LOCAL</strong></span>
           <span>🔋 <strong id="stBat">--%</strong></span>
-          <span>🧠 <strong id="stMem">0/6</strong></span>
+          <span>🧠 <strong id="stMem">0/8</strong></span>
         </div>
       </div>
     </section>
@@ -369,14 +464,19 @@
           <div class="toggle-row" onclick="toggleSettingFlag('cloudSync')">
             <div>
               <span>☁️ เปิดใช้ Vercel API & Supabase Sync</span>
-              <small>ส่งคำขอผ่าน Vercel Serverless (ไม่ติด CORS) และเก็บความจำลง Supabase</small>
+              <small>ส่งคำขอผ่าน Vercel Serverless และจดจำประวัติการคุยลง Supabase</small>
             </div>
             <div class="toggle-switch on" id="swCloudSync"></div>
           </div>
 
           <div class="field">
-            <label>Vercel URL (สำหรับแอป APK เพื่อเชื่อมต่อ Supabase & API)</label>
+            <label>Vercel URL (สำหรับแอป APK หากโหลดจากในเครื่อง)</label>
             <input class="inp-box" id="cfgApiBase" placeholder="เช่น https://your-alice-app.vercel.app">
+          </div>
+
+          <div class="field">
+            <label>รหัสผ่านเชื่อมต่อ API (App Secret Token — ใส่เมื่อตั้งค่าบน Vercel)</label>
+            <input class="inp-box" id="cfgAppToken" type="password" placeholder="เว้นว่างได้หากไม่ได้ตั้ง APP_SECRET_TOKEN บน Vercel">
           </div>
 
           <div class="field">
@@ -397,7 +497,7 @@
           </div>
 
           <div class="field">
-            <label>API Key (เว้นว่างได้หากตั้งค่าไว้บน Vercel แล้ว • รองรับ Groq / OpenRouter / Gemini)</label>
+            <label>API Key (เว้นว่างได้หากตั้งค่าไว้บน Vercel แล้ว)</label>
             <div class="key-wrap">
               <input class="inp-box" id="cfgKey" type="password" placeholder="เว้นว่างเพื่อใช้คีย์จาก Vercel หรือวาง gsk_... / AIza..." oninput="updateProviderBadge()">
               <button class="icon-btn" type="button" id="btnToggleKey" onclick="toggleKeyVis()" title="แสดง/ซ่อนคีย์">👁️</button>
@@ -432,14 +532,14 @@
           </div>
 
           <div class="field">
-            <label><span>โทนเสียง (Pitch)</span><strong><span id="pitchVal">1.08</span></strong></label>
-            <input id="cfgPitch" type="range" min="0.85" max="1.30" step="0.02" value="1.08" oninput="document.getElementById('pitchVal').textContent=this.value">
+            <label><span>โทนเสียง (Pitch)</span><strong><span id="pitchVal">1.06</span></strong></label>
+            <input id="cfgPitch" type="range" min="0.85" max="1.30" step="0.02" value="1.06" oninput="document.getElementById('pitchVal').textContent=this.value">
           </div>
 
           <div class="toggle-row" onclick="toggleSettingFlag('echoGuard')">
             <div>
               <span>🛡️ ระบบกันเสียงสะท้อน (Echo Guard)</span>
-              <small>ป้องกันไมค์ดูดเสียงอลิสกลับไปตอบตัวเอง (ยังพูด "หยุด" แทรกได้)</small>
+              <small>กันไมค์ดูดเสียงอลิส แต่ยังพูด "หยุดพูด" แทรกได้ทันที</small>
             </div>
             <div class="toggle-switch on" id="swEchoGuard"></div>
           </div>
@@ -463,10 +563,19 @@
 
   <footer class="dock">
     <button class="mic-dock-pill" id="talkPill" onclick="toggleContinuousMic()">
-      <span id="talkIcon">🎤</span>
+      <span class="mic-icon-ring" id="talkIcon">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+          <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+          <line x1="12" y1="19" x2="12" y2="22"/>
+        </svg>
+      </span>
       <span id="talkTxt">เปิดไมค์คุยต่อเนื่อง</span>
     </button>
-    <button class="btn danger stop-dock-pill" id="btnStopDock" onclick="stopAllAction()">⏹️ หยุดพูด</button>
+    <button class="stop-dock-pill" id="btnStopDock" onclick="stopAllAction()">
+      <span class="stop-sq"></span>
+      <span>หยุดพูด</span>
+    </button>
   </footer>
 </div>
 
@@ -474,9 +583,10 @@
   const isNative = typeof window.AndroidNative !== 'undefined';
   const isHttpHosted = window.location.protocol === 'http:' || window.location.protocol === 'https:';
   const K_CFG = 'alice_v2_cfg';
-  const MAX_CONTEXT_MSGS = 12;
-  const API_TIMEOUT_MS = 30000;
-  const ECHO_COOLDOWN_MS = 650;
+  const K_CTX = 'alice_v28_history';
+  const MAX_CONTEXT_MSGS = 16; // 8 turns persistent memory
+  const API_TIMEOUT_MS = 28000;
+  const ECHO_COOLDOWN_MS = 550;
 
   function genDeviceId() {
     return 'alice-' + Math.random().toString(36).slice(2, 10);
@@ -485,20 +595,19 @@
   let cfg = {
     deviceId: genDeviceId(),
     apiBase: '',
+    appToken: '',
     cloudSync: true,
     userName: 'คุณอุดมศักดิ์',
     apiKey: '',
     model: 'auto',
     voiceOn: true,
     rate: 0.98,
-    pitch: 1.08,
+    pitch: 1.06,
     echoGuard: true,
     showCaption: true
   };
 
   let shortContext = [];
-  let callbacks = {};
-  let cbCounter = 1;
   let activeReqId = 0;
   let activeFetchController = null;
   let currentView = 'core';
@@ -513,6 +622,7 @@
   let toastTimer = null;
   let orbRafId = null;
   let pageVisible = true;
+  let cachedThaiVoice = null;
 
   let speakEndCooldownUntil = 0;
   let lastAcceptedText = '';
@@ -520,8 +630,8 @@
   let micLevel = 0;
   let smoothLevel = 0;
 
-  const STOP_CMD_REGEX = /^(หยุด|หยุดพูด|หยุดเล่า|พอแล้ว|พอแค่นี้|เงียบ|เงียบก่อน|อลิส\s*หยุด|อลิซ\s*หยุด|stop|quiet|shut up)$/i;
-  const STOP_CONTAINS_REGEX = /(หยุดพูด|อลิส\s*หยุด|อลิซ\s*หยุด|พอแล้วนะ|หยุดก่อน|หยุดเล่า)/i;
+  const STOP_CMD_REGEX = /^(หยุด|หยุดพูด|หยุดเล่า|หยุดอธิบาย|พอแล้ว|พอแค่นี้|เงียบ|เงียบก่อน|อลิส\s*หยุด|อลิซ\s*หยุด|stop|quiet|shut up)$/i;
+  const STOP_CONTAINS_REGEX = /(หยุดพูด|หยุดเล่า|หยุดอธิบาย|อลิส\s*หยุด|อลิซ\s*หยุด|พอแล้วนะ|หยุดก่อน|หยุดที)/i;
 
   function safeStorageGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function safeStorageSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
@@ -540,22 +650,52 @@
     if (custom && /^https?:\/\//i.test(custom)) return custom;
     return isHttpHosted ? '' : '';
   }
+
+  function getAuthHeaders(extra = {}) {
+    const h = { ...extra };
+    if (cfg.appToken && cfg.appToken.trim()) h['x-alice-token'] = cfg.appToken.trim();
+    return h;
+  }
+
   function hasCloudEndpoint() {
     return isHttpHosted || /^https?:\/\//i.test((cfg.apiBase || '').trim());
   }
 
-  function nextCbId(prefix) {
-    cbCounter += 1;
-    return `${prefix}_${Date.now()}_${cbCounter}`;
+  function loadLocalHistory() {
+    try {
+      const raw = safeStorageGet(K_CTX);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) shortContext = parsed.slice(-MAX_CONTEXT_MSGS);
+      }
+    } catch (e) {}
+  }
+
+  function saveLocalHistory() {
+    safeStorageSet(K_CTX, JSON.stringify(shortContext.slice(-MAX_CONTEXT_MSGS)));
+  }
+
+  function pickBestThaiWebVoice() {
+    if (!('speechSynthesis' in window)) return null;
+    const voices = window.speechSynthesis.getVoices() || [];
+    const thVoices = voices.filter(v => (v.lang || '').toLowerCase().startsWith('th'));
+    if (!thVoices.length) return null;
+    return thVoices.find(v => /premwadee|google|natural|neural|female/i.test(v.name)) || thVoices[0];
   }
 
   async function init() {
     loadConfigWithAutoMigration();
+    loadLocalHistory();
     syncConfigToNative();
     applyUI();
     updateMemoryBadge();
     updateNetworkUI();
     refreshTelemetry();
+
+    if ('speechSynthesis' in window) {
+      cachedThaiVoice = pickBestThaiWebVoice();
+      window.speechSynthesis.onvoiceschanged = () => { cachedThaiVoice = pickBestThaiWebVoice(); };
+    }
 
     window.addEventListener('online', handleNetworkChange);
     window.addEventListener('offline', handleNetworkChange);
@@ -577,8 +717,8 @@
   async function hydrateFromSupabase() {
     try {
       const [sRes, hRes] = await Promise.all([
-        fetch(`${getApiBase()}/api/settings?deviceId=${encodeURIComponent(cfg.deviceId)}`).then(r => r.json()).catch(() => null),
-        fetch(`${getApiBase()}/api/history?deviceId=${encodeURIComponent(cfg.deviceId)}&limit=${MAX_CONTEXT_MSGS}`).then(r => r.json()).catch(() => null)
+        fetch(`${getApiBase()}/api/settings?deviceId=${encodeURIComponent(cfg.deviceId)}`, { headers: getAuthHeaders() }).then(r => r.json()).catch(() => null),
+        fetch(`${getApiBase()}/api/history?deviceId=${encodeURIComponent(cfg.deviceId)}&limit=${MAX_CONTEXT_MSGS}`, { headers: getAuthHeaders() }).then(r => r.json()).catch(() => null)
       ]);
 
       if (sRes && sRes.configured) {
@@ -597,6 +737,7 @@
       if (hRes && hRes.ok && Array.isArray(hRes.messages) && hRes.messages.length > 0) {
         supabaseConnected = true;
         shortContext = hRes.messages.slice(-MAX_CONTEXT_MSGS);
+        saveLocalHistory();
         updateMemoryBadge();
       }
       applyUI();
@@ -616,10 +757,10 @@
     const sub = document.getElementById('metaSub');
     if (isOnline) {
       dot.classList.remove('offline');
-      sub.textContent = supabaseConnected ? 'v2.6 • Supabase Synced' : 'v2.6 • Cloud Voice';
+      sub.textContent = supabaseConnected ? 'v2.8 • Supabase Synced' : 'v2.8 • Natural Voice';
     } else {
       dot.classList.add('offline');
-      sub.textContent = 'v2.6 • OFFLINE';
+      sub.textContent = 'v2.8 • OFFLINE';
     }
   }
 
@@ -634,16 +775,14 @@
       const v2Raw = safeStorageGet(K_CFG);
       if (v2Raw) cfg = { ...cfg, ...JSON.parse(v2Raw) };
       if (!cfg.deviceId) cfg.deviceId = genDeviceId();
-      if (typeof cfg.cloudSync !== 'boolean') cfg.cloudSync = isHttpHosted;
+      if (typeof cfg.cloudSync !== 'boolean') cfg.cloudSync = true;
       if (typeof cfg.echoGuard !== 'boolean') cfg.echoGuard = true;
       if (typeof cfg.showCaption !== 'boolean') cfg.showCaption = true;
       persistConfig();
     } catch (e) {}
   }
 
-  function persistConfig() {
-    safeStorageSet(K_CFG, JSON.stringify(cfg));
-  }
+  function persistConfig() { safeStorageSet(K_CFG, JSON.stringify(cfg)); }
 
   function syncConfigToNative() {
     if (isNative && AndroidNative.saveNativeConfig) {
@@ -685,6 +824,7 @@
 
   function applyUI() {
     document.getElementById('cfgApiBase').value = cfg.apiBase || '';
+    document.getElementById('cfgAppToken').value = cfg.appToken || '';
     document.getElementById('cfgDeviceId').value = cfg.deviceId;
     document.getElementById('cfgName').value = cfg.userName;
     document.getElementById('cfgKey').value = cfg.apiKey;
@@ -713,12 +853,13 @@
 
   async function saveSettings() {
     cfg.apiBase = document.getElementById('cfgApiBase').value.trim().replace(/\/+$/, '');
+    cfg.appToken = document.getElementById('cfgAppToken').value.trim();
     cfg.deviceId = document.getElementById('cfgDeviceId').value.trim() || genDeviceId();
     cfg.userName = document.getElementById('cfgName').value.trim() || 'เพื่อน';
     cfg.apiKey = document.getElementById('cfgKey').value.trim();
     cfg.model = document.getElementById('cfgModel').value;
     cfg.rate = parseFloat(document.getElementById('cfgRate').value) || 0.98;
-    cfg.pitch = parseFloat(document.getElementById('cfgPitch').value) || 1.08;
+    cfg.pitch = parseFloat(document.getElementById('cfgPitch').value) || 1.06;
     persistConfig();
     syncConfigToNative();
 
@@ -726,16 +867,11 @@
       try {
         const res = await fetch(`${getApiBase()}/api/settings`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
           body: JSON.stringify({
-            deviceId: cfg.deviceId,
-            userName: cfg.userName,
-            model: cfg.model,
-            voiceOn: cfg.voiceOn,
-            rate: cfg.rate,
-            pitch: cfg.pitch,
-            echoGuard: cfg.echoGuard,
-            showCaption: cfg.showCaption
+            deviceId: cfg.deviceId, userName: cfg.userName, model: cfg.model,
+            voiceOn: cfg.voiceOn, rate: cfg.rate, pitch: cfg.pitch,
+            echoGuard: cfg.echoGuard, showCaption: cfg.showCaption
           })
         }).then(r => r.json());
         if (res && res.ok) supabaseConnected = true;
@@ -770,13 +906,14 @@
 
   async function clearContext(withFeedback = false) {
     shortContext = [];
+    saveLocalHistory();
     updateMemoryBadge();
     const cap = document.getElementById('liveCaption');
     cap.textContent = '';
     cap.classList.remove('visible');
 
     if (cfg.cloudSync && hasCloudEndpoint() && isOnline) {
-      fetch(`${getApiBase()}/api/history?deviceId=${encodeURIComponent(cfg.deviceId)}`, { method: 'DELETE' }).catch(() => {});
+      fetch(`${getApiBase()}/api/history?deviceId=${encodeURIComponent(cfg.deviceId)}`, { method: 'DELETE', headers: getAuthHeaders() }).catch(() => {});
     }
 
     if (withFeedback) {
@@ -838,7 +975,6 @@
     stopSpeak();
     micActive = true;
     document.getElementById('talkPill').classList.add('listening');
-    document.getElementById('talkIcon').textContent = '🎙️';
     document.getElementById('talkTxt').textContent = 'กำลังฟังต่อเนื่อง • แตะเพื่อปิด';
     document.getElementById('liveStatusText').textContent = 'กำลังฟังคุณพูดอยู่ค่ะ...';
     updateVisualStates();
@@ -857,7 +993,6 @@
     webRestartTimer = null;
 
     document.getElementById('talkPill').classList.remove('listening');
-    document.getElementById('talkIcon').textContent = '🎤';
     document.getElementById('talkTxt').textContent = 'เปิดไมค์คุยต่อเนื่อง';
     document.getElementById('livePartial').textContent = '';
     if (!isSpeakingNow && !isThinking) {
@@ -878,7 +1013,7 @@
     clearTimeout(webRestartTimer);
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SR) {
-      document.getElementById('liveStatusText').textContent = 'เบราว์เซอร์นี้ไม่รองรับไมค์เสียง (แนะนำ Chrome บนมือถือหรือ PC)';
+      document.getElementById('liveStatusText').textContent = 'เบราว์เซอร์นี้ไม่รองรับไมค์เสียง (แนะนำ Chrome บนมือถือหรือแอป APK)';
       stopContinuousMic();
       return;
     }
@@ -898,12 +1033,12 @@
         if (e.results[i].isFinal) fin += e.results[i][0].transcript;
         else interim += e.results[i][0].transcript;
       }
-      if (interim && (!isSpeakingNow || !cfg.echoGuard)) {
-        document.getElementById('livePartial').textContent = `"${interim}..."`;
-      }
-      if (isSpeakingNow && interim && isStopCommand(interim)) {
+      if (interim && isStopCommand(interim)) {
         stopAllAction();
         return;
+      }
+      if (interim && (!isSpeakingNow || !cfg.echoGuard)) {
+        document.getElementById('livePartial').textContent = `"${interim}..."`;
       }
       if (fin.trim()) {
         document.getElementById('livePartial').textContent = '';
@@ -913,7 +1048,7 @@
 
     rec.onend = () => {
       if (micActive && pageVisible) {
-        webRestartTimer = setTimeout(() => { if (micActive) startWebSpeechLoop(); }, 280);
+        webRestartTimer = setTimeout(() => { if (micActive) startWebSpeechLoop(); }, 260);
       }
     };
 
@@ -925,7 +1060,7 @@
         return;
       }
       if (micActive && pageVisible) {
-        webRestartTimer = setTimeout(() => { if (micActive) startWebSpeechLoop(); }, 650);
+        webRestartTimer = setTimeout(() => { if (micActive) startWebSpeechLoop(); }, 600);
       }
     };
 
@@ -934,7 +1069,7 @@
 
   function isStopCommand(text) {
     const t = (text || '').trim();
-    return STOP_CMD_REGEX.test(t) || (t.length <= 24 && STOP_CONTAINS_REGEX.test(t));
+    return STOP_CMD_REGEX.test(t) || (t.length <= 28 && STOP_CONTAINS_REGEX.test(t));
   }
 
   function handleIncomingSpeech(rawText) {
@@ -945,7 +1080,7 @@
     if (isThinking) return;
 
     const now = Date.now();
-    if (text === lastAcceptedText && (now - lastAcceptedAt) < 2000) return;
+    if (text === lastAcceptedText && (now - lastAcceptedAt) < 1800) return;
     lastAcceptedText = text;
     lastAcceptedAt = now;
     sendMsg(text);
@@ -954,7 +1089,7 @@
   window.onNativeMicLevel = (norm) => { micLevel = Math.max(0, Math.min(1, Number(norm) || 0)); };
   window.onNativePartialSpeech = (text) => {
     const t = (text || '').trim();
-    if (isSpeakingNow && t && isStopCommand(t)) { stopAllAction(); return; }
+    if (t && isStopCommand(t)) { stopAllAction(); return; }
     if (cfg.echoGuard && (isSpeakingNow || Date.now() < speakEndCooldownUntil)) return;
     document.getElementById('livePartial').textContent = t ? `"${t}..."` : '';
   };
@@ -967,7 +1102,7 @@
     const wasSpeaking = isSpeakingNow;
     isSpeakingNow = !!speaking;
     if (wasSpeaking && !isSpeakingNow) speakEndCooldownUntil = Date.now() + ECHO_COOLDOWN_MS;
-    if (isSpeakingNow) document.getElementById('liveStatusText').textContent = 'อลิสกำลังพูด... (แตะลูกแก้วหรือพูด "หยุด" เพื่อหยุด)';
+    if (isSpeakingNow) document.getElementById('liveStatusText').textContent = 'อลิสกำลังพูด... (พูด "หยุดพูด" หรือกดปุ่มหยุดได้ทันที)';
     else if (micActive && !isThinking) document.getElementById('liveStatusText').textContent = 'กำลังฟังคุณพูดอยู่ค่ะ...';
     else if (!isThinking) document.getElementById('liveStatusText').textContent = 'แตะลูกแก้วหรือปุ่มด้านล่างเพื่อคุยกับอลิส';
     updateVisualStates();
@@ -1000,7 +1135,9 @@
     if ('speechSynthesis' in window) {
       window.speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance(clean);
-      u.lang = /[ก-๙]/.test(clean) ? 'th-TH' : 'en-US';
+      const isThai = /[ก-๙]/.test(clean);
+      u.lang = isThai ? 'th-TH' : 'en-US';
+      if (isThai && cachedThaiVoice) u.voice = cachedThaiVoice;
       u.rate = cfg.rate;
       u.pitch = cfg.pitch;
       u.onstart = () => window.onNativeSpeakingState(true);
@@ -1013,7 +1150,7 @@
   function stopSpeak() {
     const wasSpeaking = isSpeakingNow;
     isSpeakingNow = false;
-    if (wasSpeaking) speakEndCooldownUntil = Date.now() + 300;
+    if (wasSpeaking) speakEndCooldownUntil = Date.now() + 260;
     if (isNative && AndroidNative.stopSpeaking) { try { AndroidNative.stopSpeaking(); } catch (e) {} }
     if ('speechSynthesis' in window) { try { window.speechSynthesis.cancel(); } catch (e) {} }
     updateVisualStates();
@@ -1024,12 +1161,12 @@
     if (activeFetchController) { try { activeFetchController.abort(); } catch (e) {} activeFetchController = null; }
     isThinking = false;
     stopSpeak();
-    document.getElementById('liveStatusText').textContent = micActive ? 'หยุดพูดแล้ว • กำลังฟังคุณพูดต่อค่ะ...' : 'หยุดพูดแล้วค่ะ';
+    document.getElementById('liveStatusText').textContent = micActive ? 'หยุดพูดแล้วค่ะ • พูดต่อได้เลย' : 'หยุดพูดแล้วค่ะ';
     updateVisualStates();
   }
 
   function testVoice() {
-    speak(`สวัสดีค่ะ ${cfg.userName} เสียงของอลิสปรับให้ดังชัดเจนและเป็นธรรมชาติแล้วนะคะ`);
+    speak(`สวัสดีค่ะ ${cfg.userName} เสียงของอลิสปรับให้เป็นธรรมชาติเหมือนคนคุยกันแล้วนะคะ`);
   }
 
   function buildCleanContext(newUserText) {
@@ -1052,6 +1189,7 @@
     shortContext = buildCleanContext(userText);
     shortContext.push({ role: 'assistant', content: assistantText });
     if (shortContext.length > MAX_CONTEXT_MSGS) shortContext = shortContext.slice(-MAX_CONTEXT_MSGS);
+    saveLocalHistory();
     updateMemoryBadge();
   }
 
@@ -1103,15 +1241,10 @@
     if (cfg.cloudSync && hasCloudEndpoint()) {
       const out = await fetchWithTimeout(`${getApiBase()}/api/chat`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({
-          deviceId: cfg.deviceId,
-          message: text,
-          history: requestContext,
-          userName: cfg.userName,
-          model: cfg.model,
-          apiKey: cfg.apiKey,
-          saveToCloud: true
+          deviceId: cfg.deviceId, message: text, history: requestContext,
+          userName: cfg.userName, model: cfg.model, apiKey: cfg.apiKey, saveToCloud: true
         })
       });
       if (out.aborted) return;
@@ -1126,7 +1259,7 @@
         }
       }
     } else {
-      result = { ok: false, error: 'กรุณาใส่ Vercel URL ในหน้าตั้งค่า (เช่น https://your-app.vercel.app) เพื่อเชื่อมต่อ Cloud' };
+      result = { ok: false, error: 'กรุณาใส่ Vercel URL ในหน้าตั้งค่าเพื่อเชื่อมต่อ Cloud' };
     }
 
     if (reqId !== activeReqId) return;
@@ -1160,7 +1293,7 @@
     try {
       const res = await fetch(`${getApiBase()}/api/chat`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({
           deviceId: document.getElementById('cfgDeviceId').value.trim() || cfg.deviceId,
           message: 'สวัสดี ตอบสั้นๆ 1 ประโยค',
@@ -1171,13 +1304,10 @@
         })
       }).then(r => r.json());
 
-      if (res && res.ok) {
-        out.textContent = `✅ เชื่อมต่อ ${String(res.provider || 'AI').toUpperCase()} (${res.model}) สำเร็จ!`;
-      } else {
-        out.textContent = '❌ ' + (res?.error || 'ไม่สามารถเชื่อมต่อได้');
-      }
+      if (res && res.ok) out.textContent = `✅ เชื่อมต่อ ${String(res.provider || 'AI').toUpperCase()} (${res.model}) สำเร็จ!`;
+      else out.textContent = '❌ ' + (res?.error || 'ไม่สามารถเชื่อมต่อได้');
     } catch (e) {
-      out.textContent = '❌ ไม่พบ Vercel API (ต้อง Deploy บน Vercel หรือรัน vercel dev ก่อน)';
+      out.textContent = '❌ ไม่พบ Vercel API (ตรวจสอบ Vercel URL หรือการ Deploy)';
     } finally {
       btn.disabled = false;
     }
@@ -1212,14 +1342,14 @@
       t += isThinking ? 0.045 : (isSpeakingNow || micActive ? 0.032 : 0.015);
 
       let c1 = '56, 232, 255', c2 = '99, 102, 241';
-      if (!isOnline) { c1 = '255, 77, 109'; c2 = '148, 163, 184'; }
+      if (!isOnline) { c1 = '255, 59, 92'; c2 = '148, 163, 184'; }
       else if (isThinking) { c1 = '168, 85, 247'; c2 = '56, 232, 255'; }
       else if (isSpeakingNow) { c1 = '16, 245, 168'; c2 = '56, 232, 255'; }
-      else if (micActive) { c1 = '255, 184, 48'; c2 = '255, 99, 132'; }
+      else if (micActive) { c1 = '255, 122, 0'; c2 = '255, 179, 0'; }
 
       const baseR = 82 + smoothLevel * 18;
       const halo = ctx.createRadialGradient(cx, cy, baseR * 0.35, cx, cy, baseR + 34);
-      halo.addColorStop(0, `rgba(${c1}, 0.34)`);
+      halo.addColorStop(0, `rgba(${c1}, 0.36)`);
       halo.addColorStop(0.6, `rgba(${c2}, 0.14)`);
       halo.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = halo;
