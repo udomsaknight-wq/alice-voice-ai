@@ -17,7 +17,7 @@ export default async function handler(req, res) {
       return res.status(200).json({ ok: true, configured: true, settings: data || null });
     }
     if (req.method === 'POST') {
-      const { deviceId, userName = 'คุณอุดมศักดิ์', model = 'auto', voiceOn = true, rate = 0.98, pitch = 1.06, echoGuard = true, showCaption = true } = req.body || {};
+      const { deviceId, userName = 'คุณอุดมศักดิ์', model = 'auto', voiceOn = true, rate = 0.98, pitch = 1.05, echoGuard = true, showCaption = true } = req.body || {};
       if (!deviceId) return res.status(400).json({ ok: false, error: 'Missing deviceId' });
       const payload = {
         device_id: String(deviceId).trim().slice(0, 100),
@@ -25,7 +25,7 @@ export default async function handler(req, res) {
         model: String(model || 'auto').slice(0, 80),
         voice_on: Boolean(voiceOn),
         rate: Number(rate) || 0.98,
-        pitch: Number(pitch) || 1.06,
+        pitch: Number(pitch) || 1.05,
         echo_guard: Boolean(echoGuard),
         show_caption: Boolean(showCaption)
       };

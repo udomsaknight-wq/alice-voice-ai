@@ -3,24 +3,26 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>ALICE — Voice AI v2.8</title>
+<title>Alis — Voice AI v2.9</title>
 <link rel="icon" type="image/png" href="icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700&family=Prompt:wght@300;400;500;600&display=swap" rel="stylesheet">
 <style>
   :root {
     --bg: #050814;
-    --surface: rgba(15, 23, 44, 0.72);
-    --surface-2: rgba(20, 31, 58, 0.88);
+    --surface: rgba(15, 23, 44, 0.78);
+    --surface-2: rgba(20, 31, 58, 0.90);
     --border: rgba(120, 180, 255, 0.16);
     --border-strong: rgba(56, 217, 255, 0.42);
     --cyan: #38e8ff;
     --indigo: #6366f1;
     --violet: #a855f7;
     --emerald: #10f5a8;
-    --orange: #ff7a00;
-    --orange-bright: #ff9d2e;
-    --rose: #ff3b5c;
+    --green: #16a34a;
+    --green-dark: #15803d;
+    --red: #dc2626;
+    --red-dark: #b91c1c;
+    --amber: #f59e0b;
     --text: #f0f7ff;
     --muted: #8ea4c8;
   }
@@ -43,9 +45,8 @@
     pointer-events: none;
     z-index: 0;
     background:
-      radial-gradient(circle at 50% 34%, rgba(56, 232, 255, 0.15), transparent 46%),
-      radial-gradient(circle at 80% 78%, rgba(168, 85, 247, 0.12), transparent 44%),
-      radial-gradient(circle at 18% 80%, rgba(16, 245, 168, 0.08), transparent 42%),
+      radial-gradient(circle at 50% 34%, rgba(56, 232, 255, 0.12), transparent 46%),
+      radial-gradient(circle at 80% 78%, rgba(168, 85, 247, 0.10), transparent 44%),
       linear-gradient(180deg, #050814 0%, #070d1f 55%, #040712 100%);
   }
 
@@ -74,35 +75,32 @@
     width: 38px; height: 38px; border-radius: 12px;
     overflow: hidden;
     border: 1px solid var(--border-strong);
-    box-shadow: 0 0 18px rgba(56, 232, 255, 0.28);
     flex-shrink: 0;
   }
   .brand-badge img { width: 100%; height: 100%; object-fit: cover; display: block; }
-  .brand-title { font-family: 'Orbitron', sans-serif; font-size: 15px; font-weight: 800; letter-spacing: 2.2px; }
+  .brand-title { font-family: 'Orbitron', sans-serif; font-size: 16px; font-weight: 800; letter-spacing: 2px; }
   .brand-meta { display: flex; align-items: center; gap: 6px; font-size: 10.5px; color: var(--muted); margin-top: 2px; }
   .live-dot {
     width: 6px; height: 6px; border-radius: 50%;
-    background: var(--emerald); box-shadow: 0 0 8px var(--emerald);
-    transition: background 0.25s ease, box-shadow 0.25s ease;
+    background: var(--green);
+    transition: background 0.25s ease;
   }
-  .live-dot.offline { background: var(--rose); box-shadow: 0 0 8px var(--rose); }
+  .live-dot.offline { background: var(--red); }
 
   .top-actions { display: flex; align-items: center; gap: 7px; }
   .pill-chip {
     display: inline-flex; align-items: center; gap: 6px;
     padding: 6px 11px; border-radius: 999px;
     background: var(--surface); border: 1px solid var(--border);
-    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
     font-size: 10.5px; font-weight: 600; color: var(--cyan);
     font-family: 'Orbitron', sans-serif; letter-spacing: 0.6px;
   }
-  .pill-chip.warn { color: var(--orange-bright); border-color: rgba(255, 122, 0, 0.45); }
-  .pill-chip.err { color: var(--rose); border-color: rgba(255, 59, 92, 0.45); }
+  .pill-chip.warn { color: var(--amber); border-color: rgba(245, 158, 11, 0.45); }
+  .pill-chip.err { color: #f87171; border-color: rgba(220, 38, 38, 0.45); }
 
   .icon-btn {
     width: 38px; height: 38px; border-radius: 12px;
     border: 1px solid var(--border); background: var(--surface);
-    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
     color: var(--text); font-size: 16px; cursor: pointer;
     display: grid; place-items: center;
     transition: transform 0.14s ease, border-color 0.18s ease, background 0.18s ease;
@@ -152,11 +150,10 @@
   }
   .orb-label {
     font-family: 'Orbitron', sans-serif;
-    font-size: 26px;
+    font-size: 28px;
     font-weight: 800;
-    letter-spacing: 6px;
+    letter-spacing: 5px;
     color: #fff;
-    text-shadow: 0 0 24px rgba(56, 232, 255, 0.72);
   }
   .orb-state {
     margin-top: 8px;
@@ -167,14 +164,14 @@
     color: var(--cyan);
     padding: 4px 12px;
     border-radius: 999px;
-    background: rgba(5, 12, 28, 0.72);
+    background: rgba(5, 12, 28, 0.78);
     border: 1px solid rgba(56, 232, 255, 0.28);
     transition: color 0.2s ease, border-color 0.2s ease;
   }
-  .orb-state.listening { color: var(--orange-bright); border-color: rgba(255, 122, 0, 0.65); box-shadow: 0 0 14px rgba(255, 122, 0, 0.35); }
+  .orb-state.listening { color: #4ade80; border-color: rgba(22, 163, 74, 0.65); }
   .orb-state.speaking { color: var(--emerald); border-color: rgba(16, 245, 168, 0.55); }
   .orb-state.thinking { color: var(--violet); border-color: rgba(168, 85, 247, 0.55); }
-  .orb-state.offline { color: var(--rose); border-color: rgba(255, 59, 92, 0.55); }
+  .orb-state.offline { color: #f87171; border-color: rgba(220, 38, 38, 0.55); }
 
   .status-box {
     max-width: 460px;
@@ -186,7 +183,7 @@
   }
   .live-status { font-size: 15px; font-weight: 500; color: var(--text); line-height: 1.5; }
   .live-partial {
-    min-height: 22px; font-size: 13.5px; color: var(--orange-bright); font-style: italic;
+    min-height: 22px; font-size: 13.5px; color: #86efac; font-style: italic;
     max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
   .live-caption {
@@ -201,15 +198,13 @@
     display: inline-flex; align-items: center; flex-wrap: wrap; justify-content: center;
     gap: 12px; padding: 8px 16px; border-radius: 999px;
     background: var(--surface); border: 1px solid var(--border);
-    backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
     font-size: 11.5px; color: var(--muted);
   }
   .telemetry-bar strong { color: var(--text); font-weight: 600; }
 
   .glass-card {
     background: var(--surface); border: 1px solid var(--border); border-radius: 20px;
-    backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
-    box-shadow: 0 12px 34px rgba(0, 0, 0, 0.34);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.30);
   }
   .settings-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
   .settings-title { font-size: 16px; font-weight: 600; }
@@ -224,7 +219,7 @@
   .field label { font-size: 12.5px; color: var(--muted); display: flex; justify-content: space-between; align-items: center; }
   .field label strong { color: var(--cyan); }
   .inp-box {
-    width: 100%; background: rgba(5, 10, 24, 0.78); border: 1px solid var(--border); border-radius: 12px;
+    width: 100%; background: rgba(5, 10, 24, 0.82); border: 1px solid var(--border); border-radius: 12px;
     padding: 10px 12px; color: var(--text); font-family: 'Prompt', sans-serif; font-size: 14px; outline: none;
   }
   .inp-box:focus { border-color: var(--border-strong); }
@@ -266,102 +261,63 @@
   .btn.ghost { background: rgba(255, 255, 255, 0.05); color: var(--muted); }
   .btn.sm { padding: 7px 12px; font-size: 12px; border-radius: 10px; }
 
-  /* MODERN BOTTOM DOCK (NEON ORANGE MIC + SLEEK STOP BUTTON) */
+  /* CLEAN & SCREEN-SAFE BOTTOM DOCK (NORMAL GREEN MIC + NORMAL RED STOP) */
   .dock {
     padding: 12px 18px calc(20px + env(safe-area-inset-bottom, 0px));
     display: flex; align-items: center; justify-content: center; gap: 12px; flex-shrink: 0;
   }
 
   .mic-dock-pill {
-    position: relative;
     flex: 1;
     max-width: 340px;
-    height: 60px;
+    height: 58px;
     border-radius: 999px;
-    border: 1.5px solid rgba(56, 232, 255, 0.5);
-    background: linear-gradient(135deg, rgba(16, 30, 62, 0.88), rgba(28, 44, 92, 0.82));
-    backdrop-filter: blur(20px);
-    -webkit-backdrop-filter: blur(20px);
-    box-shadow:
-      0 10px 30px rgba(0, 0, 0, 0.45),
-      inset 0 1px 1px rgba(255, 255, 255, 0.18),
-      0 0 22px rgba(56, 232, 255, 0.22);
+    border: 1.5px solid rgba(120, 180, 255, 0.35);
+    background: #14203b;
     color: #fff;
     font-family: 'Prompt', sans-serif;
     font-size: 15px;
     font-weight: 600;
-    letter-spacing: 0.3px;
+    letter-spacing: 0.2px;
     cursor: pointer;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 12px;
-    overflow: hidden;
-    transition: all 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+    gap: 10px;
+    transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.12s ease;
   }
-  .mic-dock-pill:active { transform: scale(0.96); }
+  .mic-dock-pill:active { transform: scale(0.97); }
 
   .mic-icon-ring {
-    width: 36px;
-    height: 36px;
+    width: 34px;
+    height: 34px;
     border-radius: 50%;
-    background: rgba(56, 232, 255, 0.16);
-    border: 1px solid rgba(56, 232, 255, 0.45);
+    background: rgba(255, 255, 255, 0.10);
     display: grid;
     place-items: center;
-    color: var(--cyan);
-    transition: all 0.26s ease;
+    color: #e2e8f0;
     flex-shrink: 0;
   }
 
-  /* GLOWING NEON ORANGE STATE WHEN MIC IS ACTIVE */
+  /* NORMAL CLEAN GREEN (NO HARSH GLOW) */
   .mic-dock-pill.listening {
-    border-color: #ff9d2e;
-    background: linear-gradient(135deg, #ff5e00 0%, #ff8c00 55%, #ffb300 100%);
+    background: var(--green);
+    border-color: var(--green-dark);
     color: #ffffff;
-    text-shadow: 0 1px 8px rgba(120, 35, 0, 0.55);
-    box-shadow:
-      0 0 18px rgba(255, 115, 0, 0.85),
-      0 0 42px rgba(255, 136, 0, 0.55),
-      inset 0 1px 2px rgba(255, 255, 255, 0.45);
-    animation: orangeNeonPulse 1.8s infinite ease-in-out;
   }
   .mic-dock-pill.listening .mic-icon-ring {
-    background: rgba(255, 255, 255, 0.22);
-    border-color: rgba(255, 255, 255, 0.65);
+    background: rgba(255, 255, 255, 0.18);
     color: #ffffff;
-    box-shadow: 0 0 14px rgba(255, 255, 255, 0.45);
   }
 
-  @keyframes orangeNeonPulse {
-    0%, 100% {
-      box-shadow:
-        0 0 16px rgba(255, 115, 0, 0.82),
-        0 0 36px rgba(255, 136, 0, 0.48),
-        inset 0 1px 2px rgba(255, 255, 255, 0.45);
-    }
-    50% {
-      box-shadow:
-        0 0 26px rgba(255, 128, 0, 1),
-        0 0 58px rgba(255, 149, 0, 0.72),
-        inset 0 1px 3px rgba(255, 255, 255, 0.65);
-    }
-  }
-
-  /* MODERN SLEEK STOP SPEAKING BUTTON */
+  /* NORMAL CLEAN RED STOP BUTTON (NO HARSH GLOW) */
   .stop-dock-pill {
-    height: 60px;
+    height: 58px;
     padding: 0 22px;
     border-radius: 999px;
-    border: 1.5px solid rgba(255, 92, 122, 0.75);
-    background: linear-gradient(135deg, rgba(255, 38, 78, 0.92), rgba(190, 18, 60, 0.95));
-    backdrop-filter: blur(18px);
-    -webkit-backdrop-filter: blur(18px);
-    box-shadow:
-      0 0 20px rgba(255, 46, 90, 0.6),
-      0 8px 24px rgba(0, 0, 0, 0.45),
-      inset 0 1px 2px rgba(255, 255, 255, 0.35);
-    color: #fff;
+    border: 1.5px solid var(--red-dark);
+    background: var(--red);
+    color: #ffffff;
     font-family: 'Prompt', sans-serif;
     font-size: 14.5px;
     font-weight: 600;
@@ -371,20 +327,14 @@
     justify-content: center;
     gap: 8px;
     flex-shrink: 0;
-    transition: transform 0.14s ease, box-shadow 0.2s ease;
-    animation: stopPopIn 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    transition: background-color 0.16s ease, transform 0.12s ease;
   }
-  .stop-dock-pill:active { transform: scale(0.94); }
+  .stop-dock-pill:active { transform: scale(0.95); background: var(--red-dark); }
   .stop-sq {
-    width: 12px;
-    height: 12px;
-    border-radius: 3px;
-    background: #fff;
-    box-shadow: 0 0 8px rgba(255, 255, 255, 0.8);
-  }
-  @keyframes stopPopIn {
-    from { opacity: 0; transform: scale(0.86) translateX(8px); }
-    to { opacity: 1; transform: scale(1) translateX(0); }
+    width: 11px;
+    height: 11px;
+    border-radius: 2px;
+    background: #ffffff;
   }
 
   .toast {
@@ -392,7 +342,7 @@
     transform: translateX(-50%) translateY(-12px);
     background: rgba(12, 20, 40, 0.94); border: 1px solid var(--border-strong); color: var(--text);
     padding: 8px 16px; border-radius: 999px; font-size: 12.5px;
-    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45); opacity: 0; pointer-events: none; z-index: 50;
+    opacity: 0; pointer-events: none; z-index: 50;
     transition: opacity 0.22s ease, transform 0.22s ease; white-space: nowrap;
   }
   .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
@@ -405,12 +355,12 @@
 <div class="app">
   <header class="topbar">
     <div class="brand">
-      <div class="brand-badge"><img src="icon.png" alt="ALICE"></div>
+      <div class="brand-badge"><img src="icon.png" alt="Alis"></div>
       <div>
-        <div class="brand-title">ALICE</div>
+        <div class="brand-title">Alis</div>
         <div class="brand-meta">
           <span class="live-dot" id="netDot"></span>
-          <span id="metaSub">v2.8 • Natural Voice</span>
+          <span id="metaSub">v2.9 • Natural Voice</span>
         </div>
       </div>
     </div>
@@ -429,7 +379,7 @@
         <div class="orb-stage" onclick="onOrbTap()" title="แตะเพื่อเปิด/ปิดไมค์ หรือแตะหยุดพูด">
           <canvas id="orbCanvas" width="264" height="264"></canvas>
           <div class="orb-center">
-            <div class="orb-label">ALICE</div>
+            <div class="orb-label">Alis</div>
             <div class="orb-state" id="orbState">STANDBY</div>
           </div>
         </div>
@@ -450,7 +400,7 @@
 
     <section class="view" id="view-settings">
       <div class="settings-head">
-        <div class="settings-title">⚙️ ตั้งค่าสมอง AI, เสียงพูด และ Cloud</div>
+        <div class="settings-title">⚙️ ตั้งค่า Alis, เสียงพูด และ Cloud</div>
         <button class="btn ghost sm" onclick="go('core')">← กลับหน้าหลัก</button>
       </div>
 
@@ -471,7 +421,7 @@
 
           <div class="field">
             <label>Vercel URL (สำหรับแอป APK หากโหลดจากในเครื่อง)</label>
-            <input class="inp-box" id="cfgApiBase" placeholder="เช่น https://your-alice-app.vercel.app">
+            <input class="inp-box" id="cfgApiBase" placeholder="เช่น https://your-alis-app.vercel.app">
           </div>
 
           <div class="field">
@@ -481,7 +431,7 @@
 
           <div class="field">
             <label>รหัสซิงค์อุปกรณ์ (Device / Sync ID)</label>
-            <input class="inp-box" id="cfgDeviceId" placeholder="เช่น alice-udomsak-01">
+            <input class="inp-box" id="cfgDeviceId" placeholder="เช่น alis-udomsak-01">
           </div>
         </div>
 
@@ -532,14 +482,14 @@
           </div>
 
           <div class="field">
-            <label><span>โทนเสียง (Pitch)</span><strong><span id="pitchVal">1.06</span></strong></label>
-            <input id="cfgPitch" type="range" min="0.85" max="1.30" step="0.02" value="1.06" oninput="document.getElementById('pitchVal').textContent=this.value">
+            <label><span>โทนเสียง (Pitch)</span><strong><span id="pitchVal">1.05</span></strong></label>
+            <input id="cfgPitch" type="range" min="0.85" max="1.30" step="0.02" value="1.05" oninput="document.getElementById('pitchVal').textContent=this.value">
           </div>
 
           <div class="toggle-row" onclick="toggleSettingFlag('echoGuard')">
             <div>
               <span>🛡️ ระบบกันเสียงสะท้อน (Echo Guard)</span>
-              <small>กันไมค์ดูดเสียงอลิส แต่ยังพูด "หยุดพูด" แทรกได้ทันที</small>
+              <small>ป้องกันไมค์ดูดเสียงอลิสกลับไปตอบตัวเองขณะกำลังพูด</small>
             </div>
             <div class="toggle-switch on" id="swEchoGuard"></div>
           </div>
@@ -583,13 +533,13 @@
   const isNative = typeof window.AndroidNative !== 'undefined';
   const isHttpHosted = window.location.protocol === 'http:' || window.location.protocol === 'https:';
   const K_CFG = 'alice_v2_cfg';
-  const K_CTX = 'alice_v28_history';
-  const MAX_CONTEXT_MSGS = 16; // 8 turns persistent memory
+  const K_CTX = 'alis_v29_history';
+  const MAX_CONTEXT_MSGS = 16;
   const API_TIMEOUT_MS = 28000;
   const ECHO_COOLDOWN_MS = 550;
 
   function genDeviceId() {
-    return 'alice-' + Math.random().toString(36).slice(2, 10);
+    return 'alis-' + Math.random().toString(36).slice(2, 10);
   }
 
   let cfg = {
@@ -602,7 +552,7 @@
     model: 'auto',
     voiceOn: true,
     rate: 0.98,
-    pitch: 1.06,
+    pitch: 1.05,
     echoGuard: true,
     showCaption: true
   };
@@ -619,6 +569,8 @@
   let micActive = false;
   let webRecognition = null;
   let webRestartTimer = null;
+  let webSpeakQueueTimer = null;
+  let speakSessionId = 0;
   let toastTimer = null;
   let orbRafId = null;
   let pageVisible = true;
@@ -629,9 +581,6 @@
   let lastAcceptedAt = 0;
   let micLevel = 0;
   let smoothLevel = 0;
-
-  const STOP_CMD_REGEX = /^(หยุด|หยุดพูด|หยุดเล่า|หยุดอธิบาย|พอแล้ว|พอแค่นี้|เงียบ|เงียบก่อน|อลิส\s*หยุด|อลิซ\s*หยุด|stop|quiet|shut up)$/i;
-  const STOP_CONTAINS_REGEX = /(หยุดพูด|หยุดเล่า|หยุดอธิบาย|อลิส\s*หยุด|อลิซ\s*หยุด|พอแล้วนะ|หยุดก่อน|หยุดที)/i;
 
   function safeStorageGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function safeStorageSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
@@ -757,10 +706,10 @@
     const sub = document.getElementById('metaSub');
     if (isOnline) {
       dot.classList.remove('offline');
-      sub.textContent = supabaseConnected ? 'v2.8 • Supabase Synced' : 'v2.8 • Natural Voice';
+      sub.textContent = supabaseConnected ? 'v2.9 • Supabase Synced' : 'v2.9 • Natural Voice';
     } else {
       dot.classList.add('offline');
-      sub.textContent = 'v2.8 • OFFLINE';
+      sub.textContent = 'v2.9 • OFFLINE';
     }
   }
 
@@ -859,7 +808,7 @@
     cfg.apiKey = document.getElementById('cfgKey').value.trim();
     cfg.model = document.getElementById('cfgModel').value;
     cfg.rate = parseFloat(document.getElementById('cfgRate').value) || 0.98;
-    cfg.pitch = parseFloat(document.getElementById('cfgPitch').value) || 1.06;
+    cfg.pitch = parseFloat(document.getElementById('cfgPitch').value) || 1.05;
     persistConfig();
     syncConfigToNative();
 
@@ -1033,10 +982,6 @@
         if (e.results[i].isFinal) fin += e.results[i][0].transcript;
         else interim += e.results[i][0].transcript;
       }
-      if (interim && isStopCommand(interim)) {
-        stopAllAction();
-        return;
-      }
       if (interim && (!isSpeakingNow || !cfg.echoGuard)) {
         document.getElementById('livePartial').textContent = `"${interim}..."`;
       }
@@ -1067,15 +1012,9 @@
     try { rec.start(); } catch (e) {}
   }
 
-  function isStopCommand(text) {
-    const t = (text || '').trim();
-    return STOP_CMD_REGEX.test(t) || (t.length <= 28 && STOP_CONTAINS_REGEX.test(t));
-  }
-
   function handleIncomingSpeech(rawText) {
     const text = (rawText || '').trim();
     if (!text) return;
-    if (isStopCommand(text)) { stopAllAction(); return; }
     if (cfg.echoGuard && (isSpeakingNow || Date.now() < speakEndCooldownUntil)) return;
     if (isThinking) return;
 
@@ -1089,7 +1028,6 @@
   window.onNativeMicLevel = (norm) => { micLevel = Math.max(0, Math.min(1, Number(norm) || 0)); };
   window.onNativePartialSpeech = (text) => {
     const t = (text || '').trim();
-    if (t && isStopCommand(t)) { stopAllAction(); return; }
     if (cfg.echoGuard && (isSpeakingNow || Date.now() < speakEndCooldownUntil)) return;
     document.getElementById('livePartial').textContent = t ? `"${t}..."` : '';
   };
@@ -1102,7 +1040,7 @@
     const wasSpeaking = isSpeakingNow;
     isSpeakingNow = !!speaking;
     if (wasSpeaking && !isSpeakingNow) speakEndCooldownUntil = Date.now() + ECHO_COOLDOWN_MS;
-    if (isSpeakingNow) document.getElementById('liveStatusText').textContent = 'อลิสกำลังพูด... (พูด "หยุดพูด" หรือกดปุ่มหยุดได้ทันที)';
+    if (isSpeakingNow) document.getElementById('liveStatusText').textContent = 'อลิสกำลังพูด... (กดปุ่มหยุดพูดเพื่อหยุด)';
     else if (micActive && !isThinking) document.getElementById('liveStatusText').textContent = 'กำลังฟังคุณพูดอยู่ค่ะ...';
     else if (!isThinking) document.getElementById('liveStatusText').textContent = 'แตะลูกแก้วหรือปุ่มด้านล่างเพื่อคุยกับอลิส';
     updateVisualStates();
@@ -1126,6 +1064,27 @@
       .trim();
   }
 
+  function splitNaturalPhrases(text) {
+    const chunks = text.split(/(?<=[.!?。
+])\s+|\s{2,}/).map(s => s.trim()).filter(Boolean);
+    const out = [];
+    for (const c of chunks) {
+      if (c.length <= 130) { out.push(c); continue; }
+      const parts = c.split(/\s+/);
+      let cur = '';
+      for (const p of parts) {
+        if ((cur + ' ' + p).trim().length > 110 && cur) {
+          out.push(cur.trim());
+          cur = p;
+        } else {
+          cur = (cur + ' ' + p).trim();
+        }
+      }
+      if (cur) out.push(cur);
+    }
+    return out.length ? out : [text];
+  }
+
   function speak(text) {
     const clean = sanitizeForSpeech(text);
     if (!cfg.voiceOn || !clean) { window.onNativeSpeakingState(false); return; }
@@ -1133,21 +1092,44 @@
       try { AndroidNative.speak(clean, cfg.rate, cfg.pitch); return; } catch (e) {}
     }
     if ('speechSynthesis' in window) {
+      clearTimeout(webSpeakQueueTimer);
       window.speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(clean);
-      const isThai = /[ก-๙]/.test(clean);
-      u.lang = isThai ? 'th-TH' : 'en-US';
-      if (isThai && cachedThaiVoice) u.voice = cachedThaiVoice;
-      u.rate = cfg.rate;
-      u.pitch = cfg.pitch;
-      u.onstart = () => window.onNativeSpeakingState(true);
-      u.onend = () => window.onNativeSpeakingState(false);
-      u.onerror = () => window.onNativeSpeakingState(false);
-      window.speechSynthesis.speak(u);
+      const mySession = ++speakSessionId;
+      const phrases = splitNaturalPhrases(clean);
+      let idx = 0;
+
+      function speakNext() {
+        if (mySession !== speakSessionId) return;
+        if (idx >= phrases.length) {
+          window.onNativeSpeakingState(false);
+          return;
+        }
+        const phrase = phrases[idx++];
+        const u = new SpeechSynthesisUtterance(phrase);
+        const isThai = /[ก-๙]/.test(phrase);
+        u.lang = isThai ? 'th-TH' : 'en-US';
+        if (isThai && cachedThaiVoice) u.voice = cachedThaiVoice;
+        u.rate = cfg.rate;
+        u.pitch = cfg.pitch;
+        if (idx === 1) u.onstart = () => { if (mySession === speakSessionId) window.onNativeSpeakingState(true); };
+        u.onend = () => {
+          if (mySession !== speakSessionId) return;
+          if (idx < phrases.length) {
+            webSpeakQueueTimer = setTimeout(speakNext, 260); // Natural breathing pause between sentences
+          } else {
+            window.onNativeSpeakingState(false);
+          }
+        };
+        u.onerror = () => { if (mySession === speakSessionId) window.onNativeSpeakingState(false); };
+        window.speechSynthesis.speak(u);
+      }
+      speakNext();
     }
   }
 
   function stopSpeak() {
+    speakSessionId += 1;
+    clearTimeout(webSpeakQueueTimer);
     const wasSpeaking = isSpeakingNow;
     isSpeakingNow = false;
     if (wasSpeaking) speakEndCooldownUntil = Date.now() + 260;
@@ -1166,7 +1148,7 @@
   }
 
   function testVoice() {
-    speak(`สวัสดีค่ะ ${cfg.userName} เสียงของอลิสปรับให้เป็นธรรมชาติเหมือนคนคุยกันแล้วนะคะ`);
+    speak(`สวัสดีค่ะ ${cfg.userName} อลิสพร้อมคุยแล้วนะคะ มีอะไรให้ช่วยบอกได้เลยค่ะ`);
   }
 
   function buildCleanContext(newUserText) {
@@ -1342,19 +1324,19 @@
       t += isThinking ? 0.045 : (isSpeakingNow || micActive ? 0.032 : 0.015);
 
       let c1 = '56, 232, 255', c2 = '99, 102, 241';
-      if (!isOnline) { c1 = '255, 59, 92'; c2 = '148, 163, 184'; }
+      if (!isOnline) { c1 = '220, 38, 38'; c2 = '148, 163, 184'; }
       else if (isThinking) { c1 = '168, 85, 247'; c2 = '56, 232, 255'; }
       else if (isSpeakingNow) { c1 = '16, 245, 168'; c2 = '56, 232, 255'; }
-      else if (micActive) { c1 = '255, 122, 0'; c2 = '255, 179, 0'; }
+      else if (micActive) { c1 = '22, 163, 74'; c2 = '74, 222, 128'; }
 
       const baseR = 82 + smoothLevel * 18;
-      const halo = ctx.createRadialGradient(cx, cy, baseR * 0.35, cx, cy, baseR + 34);
-      halo.addColorStop(0, `rgba(${c1}, 0.36)`);
-      halo.addColorStop(0.6, `rgba(${c2}, 0.14)`);
+      const halo = ctx.createRadialGradient(cx, cy, baseR * 0.35, cx, cy, baseR + 30);
+      halo.addColorStop(0, `rgba(${c1}, 0.30)`);
+      halo.addColorStop(0.6, `rgba(${c2}, 0.12)`);
       halo.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = halo;
       ctx.beginPath();
-      ctx.arc(cx, cy, baseR + 34, 0, Math.PI * 2);
+      ctx.arc(cx, cy, baseR + 30, 0, Math.PI * 2);
       ctx.fill();
 
       for (let layer = 0; layer < 3; layer++) {
@@ -1371,15 +1353,15 @@
           else ctx.lineTo(x, y);
         }
         ctx.closePath();
-        ctx.strokeStyle = layer === 0 ? `rgba(${c1}, 0.88)` : (layer === 1 ? `rgba(${c2}, 0.56)` : 'rgba(255,255,255,0.22)');
-        ctx.lineWidth = layer === 0 ? 2.4 : 1.5;
+        ctx.strokeStyle = layer === 0 ? `rgba(${c1}, 0.85)` : (layer === 1 ? `rgba(${c2}, 0.52)` : 'rgba(255,255,255,0.20)');
+        ctx.lineWidth = layer === 0 ? 2.2 : 1.4;
         ctx.stroke();
       }
 
       const core = ctx.createRadialGradient(cx - 14, cy - 16, 8, cx, cy, baseR * 0.86);
-      core.addColorStop(0, `rgba(${c1}, 0.28)`);
-      core.addColorStop(0.7, `rgba(${c2}, 0.18)`);
-      core.addColorStop(1, 'rgba(5, 8, 20, 0.74)');
+      core.addColorStop(0, `rgba(${c1}, 0.25)`);
+      core.addColorStop(0.7, `rgba(${c2}, 0.16)`);
+      core.addColorStop(1, 'rgba(5, 8, 20, 0.76)');
       ctx.fillStyle = core;
       ctx.beginPath();
       ctx.arc(cx, cy, baseR * 0.85, 0, Math.PI * 2);

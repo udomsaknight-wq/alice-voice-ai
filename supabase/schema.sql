@@ -1,4 +1,4 @@
--- ALICE Voice AI v2.8 — Supabase PostgreSQL Schema
+-- Alis Voice AI v2.9 — Supabase PostgreSQL Schema
 create extension if not exists pgcrypto;
 
 create table if not exists public.alice_settings (
@@ -7,7 +7,7 @@ create table if not exists public.alice_settings (
   model text not null default 'auto',
   voice_on boolean not null default true,
   rate real not null default 0.98,
-  pitch real not null default 1.06,
+  pitch real not null default 1.05,
   echo_guard boolean not null default true,
   show_caption boolean not null default true,
   created_at timestamptz not null default now(),
