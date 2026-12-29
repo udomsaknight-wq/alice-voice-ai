@@ -1,0 +1,17 @@
+{
+  "name": "alice-voice-ai",
+  "version": "2.6.0",
+  "private": true,
+  "type": "module",
+  "description": "ALICE Voice AI v2.6 — Pure Voice Assistant with Supabase + Vercel + GitHub CI/CD",
+  "scripts": {
+    "dev": "vercel dev",
+    "deploy": "vercel --prod"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.49.1"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

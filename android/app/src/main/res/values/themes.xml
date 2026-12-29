@@ -1,0 +1,7 @@
+<resources>
+    <style name="Theme.AliceVoiceAI" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:windowBackground">#050814</item>
+        <item name="android:statusBarColor">#050814</item>
+        <item name="android:navigationBarColor">#040712</item>
+    </style>
+</resources>
