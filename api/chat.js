@@ -27,7 +27,8 @@ async function callCompat(endpoint, key, model, messages) {
   const res = await fetch(endpoint, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${key}` },
-    body: JSON.stringify({ model, messages, temperature: 0.72, max_tokens: 550 })
+    body: JSON.stringify({ model, messages, temperature: 0.72, max_tokens: 500 }),
+    signal: AbortSignal.timeout(14000)
   });
   const data = await res.json().catch(() => ({}));
   const text = data?.choices?.[0]?.message?.content;
@@ -40,7 +41,8 @@ async function callGemini(key, model, payload) {
   const res = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload)
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(14000)
   });
   const data = await res.json().catch(() => ({}));
   const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
@@ -137,11 +139,12 @@ export default async function handler(req, res) {
     let savedToCloud = false;
     const supabase = getSupabaseAdmin();
     if (!testOnly && saveToCloud && supabase && deviceId) {
-      const { error: dbErr } = await supabase.from('alice_messages').insert([
+      const dbTask = supabase.from('alice_messages').insert([
         { device_id: String(deviceId).slice(0, 100), role: 'user', content: cleanMsg, provider, model: usedModel },
         { device_id: String(deviceId).slice(0, 100), role: 'assistant', content: result.text, provider, model: usedModel }
-      ]);
-      if (!dbErr) savedToCloud = true;
+      ]).then(({ error }) => !error).catch(() => false);
+      const timeoutTask = new Promise(resolve => setTimeout(() => resolve(false), 2500));
+      savedToCloud = await Promise.race([dbTask, timeoutTask]);
     }
 
     return res.status(200).json({ ok: true, text: result.text, provider, model: usedModel, savedToCloud });

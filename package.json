@@ -1,9 +1,9 @@
 {
   "name": "alis-voice-ai",
-  "version": "2.9.1",
+  "version": "2.9.4",
   "private": true,
   "type": "module",
-  "description": "Alis Voice AI v2.9.1 — Natural Human-like Voice Assistant with Supabase + Vercel + Android APK",
+  "description": "Alis Voice AI v2.9.4 — Natural Human-like Voice Assistant with Supabase + Vercel + Android APK",
   "scripts": {
     "dev": "vercel dev",
     "deploy": "vercel --prod"

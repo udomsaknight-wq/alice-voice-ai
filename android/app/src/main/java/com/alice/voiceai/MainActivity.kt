@@ -46,6 +46,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private var activeLastUtteranceId: String? = null
 
     private val mainHandler = Handler(Looper.getMainLooper())
+    private val micHandler = Handler(Looper.getMainLooper())
     private val prefs by lazy { getSharedPreferences("alis_native_prefs", Context.MODE_PRIVATE) }
 
     companion object {
@@ -76,6 +77,9 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
             settings.allowFileAccess = true
             settings.allowContentAccess = true
+            settings.builtInZoomControls = false
+            settings.displayZoomControls = false
+            settings.cacheMode = WebSettings.LOAD_DEFAULT
             addJavascriptInterface(AlisNativeBridge(), "AndroidNative")
 
             webViewClient = object : WebViewClient() {
@@ -242,7 +246,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                                 consecutiveMicErrors >= 5 -> 1400L
                                 else -> 450L
                             }
-                            mainHandler.postDelayed({ startListeningInternal() }, delayMs)
+                            micHandler.postDelayed({ startListeningInternal() }, delayMs)
                         }
                         override fun onResults(results: Bundle?) {
                             consecutiveMicErrors = 0
@@ -250,7 +254,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                             if (text.isNotEmpty()) {
                                 notifyJs("window.onNativeFinalSpeech && window.onNativeFinalSpeech(${JSONObject.quote(text)})")
                             }
-                            if (continuousListening && isAppInForeground) mainHandler.postDelayed({ startListeningInternal() }, 240)
+                            if (continuousListening && isAppInForeground) micHandler.postDelayed({ startListeningInternal() }, 240)
                         }
                         override fun onPartialResults(partialResults: Bundle?) {
                             val text = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.trim().orEmpty()
@@ -269,7 +273,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
             }
             try { speechRecognizer?.startListening(intent) }
-            catch (_: Exception) { mainHandler.postDelayed({ startListeningInternal() }, 700) }
+            catch (_: Exception) { micHandler.postDelayed({ startListeningInternal() }, 700) }
         }
     }
 
@@ -277,7 +281,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         continuousListening = false
         consecutiveMicErrors = 0
         mainHandler.post {
-            mainHandler.removeCallbacksAndMessages(null)
+            micHandler.removeCallbacksAndMessages(null)
             try {
                 speechRecognizer?.stopListening()
                 speechRecognizer?.cancel()
@@ -339,12 +343,22 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 activeLastUtteranceId = null
                 tts?.stop()
                 notifyJs("window.onNativeSpeakingState && window.onNativeSpeakingState(false)")
+                // Flush active mic buffer to discard any residual TTS echo, then resume listening cleanly
+                if (continuousListening && isAppInForeground) {
+                    micHandler.removeCallbacksAndMessages(null)
+                    try { speechRecognizer?.cancel() } catch (_: Exception) {}
+                    micHandler.postDelayed({
+                        if (continuousListening && isAppInForeground) startListeningInternal()
+                    }, 700)
+                }
             }
         }
     }
 
     override fun onDestroy() {
         stopListeningInternal()
+        micHandler.removeCallbacksAndMessages(null)
+        mainHandler.removeCallbacksAndMessages(null)
         speechRecognizer?.destroy()
         tts?.stop()
         tts?.shutdown()

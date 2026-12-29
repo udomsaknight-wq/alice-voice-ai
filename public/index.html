@@ -3,9 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>Alis — Voice AI v2.9.1</title>
+<title>Alis — Voice AI v2.9.4</title>
 <link rel="icon" type="image/png" href="icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700&family=Prompt:wght@300;400;500;600&display=swap" rel="stylesheet">
 <style>
   :root {
@@ -168,9 +169,9 @@
     border: 1px solid rgba(56, 232, 255, 0.28);
     transition: color 0.2s ease, border-color 0.2s ease;
   }
-  .orb-state.listening { color: #4ade80; border-color: rgba(22, 163, 74, 0.65); }
-  .orb-state.speaking { color: var(--emerald); border-color: rgba(16, 245, 168, 0.55); }
-  .orb-state.thinking { color: var(--violet); border-color: rgba(168, 85, 247, 0.55); }
+  .orb-state.listening { color: #60a5fa; border-color: rgba(59, 130, 246, 0.65); }
+  .orb-state.speaking { color: #38bdf8; border-color: rgba(37, 99, 235, 0.70); }
+  .orb-state.thinking { color: #93c5fd; border-color: rgba(59, 130, 246, 0.60); }
   .orb-state.offline { color: #f87171; border-color: rgba(220, 38, 38, 0.55); }
 
   .status-box {
@@ -186,13 +187,6 @@
     min-height: 22px; font-size: 13.5px; color: #86efac; font-style: italic;
     max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
-  .live-caption {
-    width: 100%; max-width: 440px; min-height: 20px; max-height: 68px;
-    overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical;
-    font-size: 12.5px; line-height: 1.55; color: var(--muted); padding: 0 8px;
-    opacity: 0; transition: opacity 0.25s ease;
-  }
-  .live-caption.visible { opacity: 1; }
 
   .telemetry-bar {
     display: inline-flex; align-items: center; flex-wrap: wrap; justify-content: center;
@@ -360,7 +354,7 @@
         <div class="brand-title">Alis</div>
         <div class="brand-meta">
           <span class="live-dot" id="netDot"></span>
-          <span id="metaSub">v2.9.1 • Natural Voice</span>
+          <span id="metaSub">v2.9.4 • Natural Voice</span>
         </div>
       </div>
     </div>
@@ -387,7 +381,6 @@
         <div class="status-box">
           <div class="live-status" id="liveStatusText">แตะลูกแก้วหรือปุ่มด้านล่างเพื่อคุยกับอลิส</div>
           <div class="live-partial" id="livePartial"></div>
-          <div class="live-caption" id="liveCaption"></div>
         </div>
 
         <div class="telemetry-bar">
@@ -494,13 +487,6 @@
             <div class="toggle-switch on" id="swEchoGuard"></div>
           </div>
 
-          <div class="toggle-row" onclick="toggleSettingFlag('showCaption')">
-            <div>
-              <span>💬 แสดงคำบรรยายสั้นตอนอลิสตอบ</span>
-              <small>แสดงข้อความล่าสุดแบบบางเบา ช่วยอ่านเมื่ออยู่ในที่เสียงดัง</small>
-            </div>
-            <div class="toggle-switch on" id="swShowCaption"></div>
-          </div>
 
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             <button class="btn" onclick="testVoice()">🔊 ทดสอบเสียงพูดอลิส</button>
@@ -553,8 +539,7 @@
     voiceOn: true,
     rate: 0.98,
     pitch: 1.05,
-    echoGuard: true,
-    showCaption: true
+    echoGuard: true
   };
 
   let shortContext = [];
@@ -567,6 +552,7 @@
   let isThinking = false;
   let isSpeakingNow = false;
   let micActive = false;
+  let hasGreetedOnce = false;
   let webRecognition = null;
   let webRestartTimer = null;
   let webSpeakQueueTimer = null;
@@ -679,7 +665,6 @@
           cfg.rate = Number(sRes.settings.rate) || cfg.rate;
           cfg.pitch = Number(sRes.settings.pitch) || cfg.pitch;
           cfg.echoGuard = typeof sRes.settings.echo_guard === 'boolean' ? sRes.settings.echo_guard : cfg.echoGuard;
-          cfg.showCaption = typeof sRes.settings.show_caption === 'boolean' ? sRes.settings.show_caption : cfg.showCaption;
           persistConfig();
         }
       }
@@ -706,10 +691,10 @@
     const sub = document.getElementById('metaSub');
     if (isOnline) {
       dot.classList.remove('offline');
-      sub.textContent = supabaseConnected ? 'v2.9.1 • Supabase Synced' : 'v2.9.1 • Natural Voice';
+      sub.textContent = supabaseConnected ? 'v2.9.4 • Supabase Synced' : 'v2.9.4 • Natural Voice';
     } else {
       dot.classList.add('offline');
-      sub.textContent = 'v2.9.1 • OFFLINE';
+      sub.textContent = 'v2.9.4 • OFFLINE';
     }
   }
 
@@ -726,7 +711,6 @@
       if (!cfg.deviceId) cfg.deviceId = genDeviceId();
       if (typeof cfg.cloudSync !== 'boolean') cfg.cloudSync = true;
       if (typeof cfg.echoGuard !== 'boolean') cfg.echoGuard = true;
-      if (typeof cfg.showCaption !== 'boolean') cfg.showCaption = true;
       persistConfig();
     } catch (e) {}
   }
@@ -785,16 +769,11 @@
     document.getElementById('btnVoiceOut').textContent = cfg.voiceOn ? '🔊' : '🔇';
     document.getElementById('swCloudSync').classList.toggle('on', !!cfg.cloudSync);
     document.getElementById('swEchoGuard').classList.toggle('on', !!cfg.echoGuard);
-    document.getElementById('swShowCaption').classList.toggle('on', !!cfg.showCaption);
 
     document.getElementById('stCloud').textContent = supabaseConnected ? 'SUPABASE' : (cfg.cloudSync && hasCloudEndpoint() ? 'VERCEL' : 'LOCAL');
     document.getElementById('cloudBadge').textContent = supabaseConnected ? 'CONNECTED' : (cfg.cloudSync && hasCloudEndpoint() ? 'READY' : 'LOCAL ONLY');
 
-    if (!cfg.showCaption) {
-      const cap = document.getElementById('liveCaption');
-      cap.textContent = '';
-      cap.classList.remove('visible');
-    }
+
     applyChipOnlineState();
     updateProviderBadge();
     updateNetworkUI();
@@ -820,7 +799,7 @@
           body: JSON.stringify({
             deviceId: cfg.deviceId, userName: cfg.userName, model: cfg.model,
             voiceOn: cfg.voiceOn, rate: cfg.rate, pitch: cfg.pitch,
-            echoGuard: cfg.echoGuard, showCaption: cfg.showCaption
+            echoGuard: cfg.echoGuard, showCaption: false
           })
         }).then(r => r.json());
         if (res && res.ok) supabaseConnected = true;
@@ -857,9 +836,7 @@
     shortContext = [];
     saveLocalHistory();
     updateMemoryBadge();
-    const cap = document.getElementById('liveCaption');
-    cap.textContent = '';
-    cap.classList.remove('visible');
+
 
     if (cfg.cloudSync && hasCloudEndpoint() && isOnline) {
       fetch(`${getApiBase()}/api/history?deviceId=${encodeURIComponent(cfg.deviceId)}`, { method: 'DELETE', headers: getAuthHeaders() }).catch(() => {});
@@ -930,9 +907,16 @@
 
     if (isNative && AndroidNative.startContinuousMicSession) {
       try { AndroidNative.startContinuousMicSession(0); } catch (e) {}
-      return;
+    } else {
+      startWebSpeechLoop();
     }
-    startWebSpeechLoop();
+
+    if (!hasGreetedOnce) {
+      hasGreetedOnce = true;
+      if (cfg.voiceOn) {
+        speak('มีอะไรให้ช่วยไหมค่ะ');
+      }
+    }
   }
 
   function stopContinuousMic() {
@@ -1130,9 +1114,8 @@
   function stopSpeak() {
     speakSessionId += 1;
     clearTimeout(webSpeakQueueTimer);
-    const wasSpeaking = isSpeakingNow;
     isSpeakingNow = false;
-    if (wasSpeaking) speakEndCooldownUntil = Date.now() + 260;
+    speakEndCooldownUntil = Date.now() + 1200;
     if (isNative && AndroidNative.stopSpeaking) { try { AndroidNative.stopSpeaking(); } catch (e) {} }
     if ('speechSynthesis' in window) { try { window.speechSynthesis.cancel(); } catch (e) {} }
     updateVisualStates();
@@ -1142,7 +1125,15 @@
     activeReqId += 1;
     if (activeFetchController) { try { activeFetchController.abort(); } catch (e) {} activeFetchController = null; }
     isThinking = false;
+    document.getElementById('livePartial').textContent = '';
     stopSpeak();
+    // Flush Web Speech API buffer if running on browser so residual echo is discarded
+    if (!isNative && micActive && webRecognition) {
+      clearTimeout(webRestartTimer);
+      try { webRecognition.onend = null; webRecognition.onerror = null; webRecognition.abort(); } catch (e) {}
+      webRecognition = null;
+      webRestartTimer = setTimeout(() => { if (micActive && pageVisible) startWebSpeechLoop(); }, 700);
+    }
     document.getElementById('liveStatusText').textContent = micActive ? 'หยุดพูดแล้วค่ะ • พูดต่อได้เลย' : 'หยุดพูดแล้วค่ะ';
     updateVisualStates();
   }
@@ -1175,12 +1166,7 @@
     updateMemoryBadge();
   }
 
-  function setCaption(text) {
-    const cap = document.getElementById('liveCaption');
-    if (!cfg.showCaption || !text) { cap.textContent = ''; cap.classList.remove('visible'); return; }
-    cap.textContent = text;
-    cap.classList.add('visible');
-  }
+
 
   async function fetchWithTimeout(url, options) {
     const controller = new AbortController();
@@ -1256,7 +1242,6 @@
 
     const cleanReply = sanitizeForSpeech(result.text);
     commitTurn(text, cleanReply);
-    setCaption(cleanReply);
 
     if (cfg.voiceOn) speak(cleanReply);
     else {
@@ -1313,9 +1298,19 @@
     if (!orbCtx) return;
     const cx = orbSize / 2, cy = orbSize / 2;
     let t = 0;
+    let frameSkip = 0;
 
     function draw() {
       if (!pageVisible) { orbRafId = null; return; }
+      // Save CPU & battery in standby mode (~30fps), full 60fps when active
+      const isActive = isSpeakingNow || isThinking || micActive;
+      if (!isActive) {
+        frameSkip = (frameSkip + 1) % 2;
+        if (frameSkip === 1) {
+          orbRafId = requestAnimationFrame(draw);
+          return;
+        }
+      }
       const ctx = orbCtx;
       ctx.clearRect(0, 0, orbSize, orbSize);
 
@@ -1323,11 +1318,11 @@
       smoothLevel += (targetLvl - smoothLevel) * 0.16;
       t += isThinking ? 0.045 : (isSpeakingNow || micActive ? 0.032 : 0.015);
 
-      let c1 = '56, 232, 255', c2 = '99, 102, 241';
+      let c1 = '56, 189, 248', c2 = '37, 99, 235';
       if (!isOnline) { c1 = '220, 38, 38'; c2 = '148, 163, 184'; }
-      else if (isThinking) { c1 = '168, 85, 247'; c2 = '56, 232, 255'; }
-      else if (isSpeakingNow) { c1 = '16, 245, 168'; c2 = '56, 232, 255'; }
-      else if (micActive) { c1 = '22, 163, 74'; c2 = '74, 222, 128'; }
+      else if (isThinking) { c1 = '96, 165, 250'; c2 = '29, 78, 216'; }
+      else if (isSpeakingNow) { c1 = '59, 130, 246'; c2 = '30, 64, 175'; }
+      else if (micActive) { c1 = '37, 99, 235'; c2 = '56, 189, 248'; }
 
       const baseR = 82 + smoothLevel * 18;
       const halo = ctx.createRadialGradient(cx, cy, baseR * 0.35, cx, cy, baseR + 30);
@@ -1341,7 +1336,7 @@
 
       for (let layer = 0; layer < 3; layer++) {
         ctx.beginPath();
-        const segs = 64;
+        const segs = 48;
         for (let i = 0; i <= segs; i++) {
           const a = (i / segs) * Math.PI * 2;
           const wave = Math.sin(a * (3 + layer) + t * (1.4 + layer * 0.4)) * (4 + smoothLevel * 11);
