@@ -1,18 +1,19 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
 }
 
 android {
     namespace = "com.alice.voiceai"
-    compileSdk = 34
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.alice.voiceai"
         minSdk = 24
-        targetSdk = 34
-        versionCode = 34
-        versionName = "3.0.0"
+        targetSdk = 35
+        versionCode = 35
+        versionName = "3.1.0"
         val rawUrl = (project.findProperty("VERCEL_APP_URL") as String?)?.trim() ?: ""
         val escapedUrl = rawUrl.replace("\\", "\\\\").replace("\"", "\\\"")
         buildConfigField("String", "VERCEL_APP_URL", "\"$escapedUrl\"")
@@ -25,16 +26,24 @@ android {
         }
     }
 
-    buildFeatures { buildConfig = true }
+    buildFeatures {
+        buildConfig = true
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions { jvmTarget = "17" }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(JvmTarget.JVM_17)
+    }
 }
 
 dependencies {
-    implementation("androidx.core:core-ktx:1.13.1")
+    implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.appcompat:appcompat:1.7.0")
-    implementation("androidx.webkit:webkit:1.11.0")
+    implementation("androidx.webkit:webkit:1.12.1")
 }

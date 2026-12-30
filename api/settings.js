@@ -27,7 +27,7 @@ export default async function handler(req, res) {
     const deviceId = cleanDeviceId(body.deviceId);
     if (!deviceId) return res.status(400).json({ ok: false, error: 'Missing deviceId' });
 
-    const payload = {
+    const basePayload = {
       device_id: deviceId,
       user_name: String(body.userName ?? DEFAULT_USER_NAME).replace(/[\r\n\t]/g, ' ').trim().slice(0, 80) || 'เพื่อน',
       model: String(body.model || 'auto').trim().slice(0, 80) || 'auto',
@@ -37,7 +37,21 @@ export default async function handler(req, res) {
       echo_guard: body.echoGuard !== false,
       show_caption: body.showCaption !== false
     };
-    const { data, error } = await supabase.from('alice_settings').upsert(payload, { onConflict: 'device_id' }).select().single();
+
+    const extendedPayload = {
+      ...basePayload,
+      smart_mode: body.smartMode === 'fast' ? 'fast' : 'smart',
+      voice_boost: body.voiceBoost !== false,
+      memory_notes: String(body.memoryNotes ?? '').trim().slice(0, 1500)
+    };
+
+    let { data, error } = await supabase.from('alice_settings').upsert(extendedPayload, { onConflict: 'device_id' }).select().single();
+
+    // รองรับฐานข้อมูลเก่าที่ยังไม่ได้รัน schema ใหม่ (ไม่มีคอลัมน์ smart_mode / voice_boost / memory_notes)
+    if (error && (error.code === 'PGRST204' || /column .* does not exist/i.test(String(error.message || '')))) {
+      ({ data, error } = await supabase.from('alice_settings').upsert(basePayload, { onConflict: 'device_id' }).select().single());
+    }
+
     if (error) return res.status(500).json({ ok: false, configured: true, error: error.message });
     return res.status(200).json({ ok: true, configured: true, settings: data });
   } catch (err) {

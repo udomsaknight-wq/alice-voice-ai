@@ -2,7 +2,7 @@ import {
   getSupabaseAdmin, setCorsHeaders, verifyAppToken, rateLimit, readJsonBody, cleanDeviceId
 } from './_supabase.js';
 
-/** เรียงข้อความเก่า -> ใหม่ ถ้าเวลาเท่ากันให้ user มาก่อน assistant (รองรับข้อมูลเก่าที่ timestamp ซ้ำกัน) */
+/** เรียงข้อความเก่า -> ใหม่ ถ้าเวลาเท่ากันให้ user มาก่อน assistant */
 export function orderMessages(rows) {
   return (rows || [])
     .slice()
@@ -33,7 +33,7 @@ export default async function handler(req, res) {
 
   try {
     if (req.method === 'GET') {
-      const limit = Math.min(Math.max(parseInt(req.query?.limit || '16', 10) || 16, 2), 40);
+      const limit = Math.min(Math.max(parseInt(req.query?.limit || '24', 10) || 24, 2), 48);
       const { data, error } = await supabase
         .from('alice_messages')
         .select('role, content, created_at')

@@ -1,11 +1,14 @@
--- Alis Voice AI v3.0.0 — Supabase PostgreSQL Schema
+-- Alis Voice AI v3.1.0 — Supabase PostgreSQL Schema
 create extension if not exists pgcrypto;
 
 create table if not exists public.alice_settings (
   device_id text primary key,
   user_name text not null default 'คุณอุดมศักดิ์',
   model text not null default 'auto',
+  smart_mode text not null default 'smart',
+  memory_notes text not null default '',
   voice_on boolean not null default true,
+  voice_boost boolean not null default true,
   rate real not null default 0.98,
   pitch real not null default 1.05,
   echo_guard boolean not null default true,
@@ -13,6 +16,11 @@ create table if not exists public.alice_settings (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+-- อัปเกรดตารางเดิมจาก v2.9 / v3.0 อย่างปลอดภัยโดยไม่ลบข้อมูลเก่า
+alter table public.alice_settings add column if not exists smart_mode text not null default 'smart';
+alter table public.alice_settings add column if not exists memory_notes text not null default '';
+alter table public.alice_settings add column if not exists voice_boost boolean not null default true;
 
 create table if not exists public.alice_messages (
   id uuid primary key default gen_random_uuid(),

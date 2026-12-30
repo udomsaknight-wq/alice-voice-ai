@@ -1,7 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { timingSafeEqual } from 'node:crypto';
 
-export const APP_VERSION = '3.0.0';
+export const APP_VERSION = '3.1.0';
 
 let cachedClient = null;
 
@@ -18,11 +18,28 @@ export function getSupabaseAdmin() {
 }
 
 /**
+ * ส่งงานเบื้องหลังให้ Vercel waitUntil เพื่อไม่ต้องรอ DB ก่อนตอบผู้ใช้ (ลดเวลาตอบ 300-1500ms)
+ * คืนค่า true หากฝากไว้กับ waitUntil สำเร็จ
+ */
+export function scheduleBackground(promise) {
+  try {
+    const sym = Symbol.for('@vercel/request-context');
+    const ctx = globalThis[sym]?.get?.();
+    if (ctx && typeof ctx.waitUntil === 'function') {
+      ctx.waitUntil(Promise.resolve(promise).catch(() => {}));
+      return true;
+    }
+  } catch {
+    // ignore
+  }
+  return false;
+}
+
+/**
  * CORS
  * - ไม่ตั้ง ALLOWED_ORIGIN  -> อนุญาตทุก origin (สะท้อน origin ที่ส่งมา)
  * - ตั้ง ALLOWED_ORIGIN     -> อนุญาตเฉพาะรายการ (คั่นด้วย ,) เช่น
  *   https://your-app.vercel.app,https://appassets.androidplatform.net
- *   (appassets.androidplatform.net คือ origin ของหน้าเว็บสำรองที่ฝังอยู่ในแอป APK)
  */
 export function setCorsHeaders(req, res) {
   const allowedOrigin = (process.env.ALLOWED_ORIGIN || '').trim();
@@ -34,7 +51,6 @@ export function setCorsHeaders(req, res) {
     } else if (reqOrigin && allowedList.includes(reqOrigin)) {
       res.setHeader('Access-Control-Allow-Origin', reqOrigin);
     }
-    // origin ที่ไม่อยู่ในรายการจะไม่ได้รับ header -> เบราว์เซอร์บล็อกเอง
   } else {
     res.setHeader('Access-Control-Allow-Origin', reqOrigin || '*');
   }
@@ -56,7 +72,6 @@ export function isTokenRequired() {
   return Boolean((process.env.APP_SECRET_TOKEN || '').trim());
 }
 
-/** ตรวจ token โดยไม่ส่ง response */
 export function checkAppToken(req) {
   const expected = (process.env.APP_SECRET_TOKEN || '').trim();
   if (!expected) return true;
@@ -74,10 +89,6 @@ export function verifyAppToken(req, res) {
   return false;
 }
 
-/**
- * Rate limit แบบง่ายต่อ IP (in-memory ต่อ instance ของ serverless function)
- * ปรับได้ด้วย env RATE_LIMIT_PER_MIN (ใส่ 0 เพื่อปิด)
- */
 const rateBuckets = new Map();
 export function rateLimit(req, res, defaultPerMin = 40) {
   const envLimit = process.env.RATE_LIMIT_PER_MIN;
@@ -111,7 +122,6 @@ export function rateLimit(req, res, defaultPerMin = 40) {
   return true;
 }
 
-/** อ่าน JSON body ให้ได้ object เสมอ (รองรับ string / Buffer / object) */
 export function readJsonBody(req) {
   const b = req?.body;
   if (!b) return {};
@@ -124,7 +134,6 @@ export function readJsonBody(req) {
   }
 }
 
-/** ทำความสะอาด deviceId: ตัดอักขระควบคุม และจำกัดความยาว */
 export function cleanDeviceId(v) {
   // eslint-disable-next-line no-control-regex
   return String(v ?? '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 100);

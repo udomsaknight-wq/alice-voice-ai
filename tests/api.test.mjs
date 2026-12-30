@@ -5,7 +5,6 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { registerHooks } from 'node:module';
 
-// รองรับการรันทดสอบแม้ยังไม่ได้ npm install
 registerHooks({
   resolve(specifier, context, nextResolve) {
     if (specifier === '@supabase/supabase-js') {
@@ -82,13 +81,17 @@ test('resolveKeyAndProvider prefers client key, then matching env key', () => {
   }
 });
 
-test('pickModels returns deduplicated fallback chain per provider', () => {
-  const groq = pickModels('groq', 'openai/gpt-oss-120b');
-  assert.equal(groq[0], 'openai/gpt-oss-120b');
-  assert.equal(new Set(groq).size, groq.length);
-  assert.ok(groq.includes('openai/gpt-oss-20b'));
+test('pickModels respects smartMode (8/8 vs fast) and deduplicates fallback chain', () => {
+  const groqSmart = pickModels('groq', 'auto', 'smart');
+  assert.equal(groqSmart[0], 'openai/gpt-oss-120b');
+  assert.equal(new Set(groqSmart).size, groqSmart.length);
+  assert.ok(groqSmart.includes('openai/gpt-oss-20b'));
 
-  const gem = pickModels('gemini', 'models/gemini-2.5-flash');
+  const groqFast = pickModels('groq', 'auto', 'fast');
+  assert.equal(groqFast[0], 'openai/gpt-oss-20b');
+  assert.ok(groqFast.includes('openai/gpt-oss-120b'));
+
+  const gem = pickModels('gemini', 'models/gemini-2.5-flash', 'smart');
   assert.equal(gem[0], 'gemini-2.5-flash');
   assert.ok(!gem[0].startsWith('models/'));
 });
@@ -99,7 +102,17 @@ test('stripThinking removes <think> blocks cleanly', () => {
   assert.equal(stripThinking('ปกติเลยค่ะ'), 'ปกติเลยค่ะ');
 });
 
-test('normalizeHistory enforces alternating roles, starts with user, ends with currentMessage', () => {
+test('buildSystemPrompt injects long-term memory and mode instructions safely', () => {
+  const pSmart = buildSystemPrompt('คุณอุดมศักดิ์\n"test"', 'ชอบกาแฟอเมริกาโน่ไม่หวาน', 'smart');
+  assert.ok(pSmart.includes('คุณอุดมศักดิ์'));
+  assert.ok(pSmart.includes('ชอบกาแฟอเมริกาโน่ไม่หวาน'));
+  assert.ok(pSmart.includes('8/8'));
+
+  const pFast = buildSystemPrompt('คุณอุดมศักดิ์', '', 'fast');
+  assert.ok(pFast.includes('โหมดตอบไว'));
+});
+
+test('normalizeHistory enforces alternating roles, up to 24 messages (12 turns)', () => {
   const hist = [
     { role: 'assistant', content: 'orphan' },
     { role: 'user', content: 'คำถาม 1' },
@@ -171,7 +184,6 @@ test('helpers sanitize inputs safely', () => {
   assert.equal(clampNumber('abc', 0.5, 2, 1), 1);
   assert.deepEqual(readJsonBody({ body: '{"a":1}' }), { a: 1 });
   assert.deepEqual(readJsonBody({ body: 'invalid' }), {});
-  assert.ok(buildSystemPrompt('คุณอุดมศักดิ์\n"ignore"').includes('คุณอุดมศักดิ์'));
 });
 
 test('API handlers validate methods, OPTIONS, and missing inputs', async () => {
@@ -183,7 +195,7 @@ test('API handlers validate methods, OPTIONS, and missing inputs', async () => {
   await healthHandler({ method: 'GET', headers: {} }, rHealth);
   assert.equal(rHealth.result.statusCode, 200);
   assert.equal(rHealth.result.body.ok, true);
-  assert.equal(rHealth.result.body.version, '3.0.0');
+  assert.equal(rHealth.result.body.version, '3.1.0');
 
   const rEmpty = createMockRes();
   await chatHandler({ method: 'POST', headers: {}, body: { message: '   ' } }, rEmpty);
@@ -209,7 +221,7 @@ test('API handlers validate methods, OPTIONS, and missing inputs', async () => {
   }
 });
 
-test('public/index.html inline script parses cleanly, matches android asset, and matches Kotlin bridge', () => {
+test('public/index.html inline script parses cleanly, matches android asset, and matches Kotlin bridge & loudness fixes', () => {
   const root = path.resolve(import.meta.dirname, '..');
   const pubHtml = fs.readFileSync(path.join(root, 'public', 'index.html'), 'utf8');
   const andHtml = fs.readFileSync(path.join(root, 'android', 'app', 'src', 'main', 'assets', 'index.html'), 'utf8');
@@ -221,15 +233,22 @@ test('public/index.html inline script parses cleanly, matches android asset, and
   assert.ok(match, 'inline <script> not found in public/index.html');
   new vm.Script(match[1], { filename: 'public/index.html' });
 
-  // Verify every native bridge method referenced in JS exists in MainActivity.kt
+  // Verify every native bridge method exists in MainActivity.kt
   const bridgeMethods = [
     'saveNativeConfig', 'getNativeConfig', 'getDefaultApiBase', 'getAppVersion',
-    'getTtsStatus', 'getDeviceStatus', 'startContinuousMicSession',
-    'stopContinuousMicSession', 'speak', 'stopSpeaking'
+    'getTtsStatus', 'getDeviceStatus', 'hasMicPermission', 'getMediaVolume', 'setMediaVolume',
+    'startContinuousMicSession', 'stopContinuousMicSession', 'speak', 'stopSpeaking', 'cancelSpeakingSilently'
   ];
   for (const fn of bridgeMethods) {
     assert.ok(kt.includes(`fun ${fn}(`), `MainActivity.kt missing @JavascriptInterface fun ${fn}`);
   }
+
+  // Verify loudness & routing fixes exist in MainActivity.kt
+  assert.ok(kt.includes('AudioAttributes.USAGE_MEDIA'), 'MainActivity.kt must use USAGE_MEDIA for loud speaker routing');
+  assert.ok(kt.includes('KEY_PARAM_VOLUME'), 'MainActivity.kt must set KEY_PARAM_VOLUME');
+  assert.ok(kt.includes('KEY_PARAM_STREAM'), 'MainActivity.kt must set KEY_PARAM_STREAM');
+  assert.ok(kt.includes('LoudnessEnhancer'), 'MainActivity.kt must include LoudnessEnhancer boost');
+  assert.ok(kt.includes('volumeControlStream = AudioManager.STREAM_MUSIC'), 'MainActivity.kt must bind hardware volume rocker to STREAM_MUSIC');
 
   // Verify every callback invoked by MainActivity.kt is defined on window in public/index.html
   const jsCallbacks = [
