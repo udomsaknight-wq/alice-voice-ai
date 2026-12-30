@@ -195,7 +195,7 @@ test('API handlers validate methods, OPTIONS, and missing inputs', async () => {
   await healthHandler({ method: 'GET', headers: {} }, rHealth);
   assert.equal(rHealth.result.statusCode, 200);
   assert.equal(rHealth.result.body.ok, true);
-  assert.equal(rHealth.result.body.version, '3.1.0');
+  assert.equal(rHealth.result.body.version, '3.1.2');
 
   const rEmpty = createMockRes();
   await chatHandler({ method: 'POST', headers: {}, body: { message: '   ' } }, rEmpty);
@@ -249,6 +249,11 @@ test('public/index.html inline script parses cleanly, matches android asset, and
   assert.ok(kt.includes('KEY_PARAM_STREAM'), 'MainActivity.kt must set KEY_PARAM_STREAM');
   assert.ok(kt.includes('LoudnessEnhancer'), 'MainActivity.kt must include LoudnessEnhancer boost');
   assert.ok(kt.includes('volumeControlStream = AudioManager.STREAM_MUSIC'), 'MainActivity.kt must bind hardware volume rocker to STREAM_MUSIC');
+  assert.ok(kt.includes('muteMicBeepStreams'), 'MainActivity.kt must suppress mic beep chimes during continuous listening');
+  assert.ok(kt.includes('unmuteMicBeepStreams'), 'MainActivity.kt must always restore muted streams');
+  assert.ok(kt.includes('onKeyDown'), 'MainActivity.kt must handle physical volume buttons cleanly');
+  assert.ok(kt.includes('pendingSpeakWhenReady'), 'MainActivity.kt must queue speak calls while TTS is initializing');
+  assert.ok(!kt.includes('didAutoRaiseVolume'), 'MainActivity.kt must NOT override user physical volume level');
 
   // Verify every callback invoked by MainActivity.kt is defined on window in public/index.html
   const jsCallbacks = [
