@@ -1,4 +1,4 @@
--- Alis Voice AI v2.9 — Supabase PostgreSQL Schema
+-- Alis Voice AI v3.0.0 — Supabase PostgreSQL Schema
 create extension if not exists pgcrypto;
 
 create table if not exists public.alice_settings (
@@ -28,7 +28,10 @@ create index if not exists idx_alice_messages_device_created
   on public.alice_messages (device_id, created_at desc);
 
 create or replace function public.handle_updated_at()
-returns trigger language plpgsql as $$
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
 begin
   new.updated_at = now();
   return new;

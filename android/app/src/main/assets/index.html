@@ -3,8 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>Alis — Voice AI v2.9.4</title>
+<meta name="theme-color" content="#050814">
+<meta name="color-scheme" content="dark">
+<title>Alis — Voice AI v3.0.0</title>
 <link rel="icon" type="image/png" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700&family=Prompt:wght@300;400;500;600&display=swap" rel="stylesheet">
@@ -26,9 +29,11 @@
     --amber: #f59e0b;
     --text: #f0f7ff;
     --muted: #8ea4c8;
+    --orb: min(264px, 66vw);
   }
 
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  [hidden] { display: none !important; }
 
   html, body {
     height: 100%;
@@ -71,7 +76,7 @@
     gap: 10px;
     flex-shrink: 0;
   }
-  .brand { display: flex; align-items: center; gap: 10px; }
+  .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
   .brand-badge {
     width: 38px; height: 38px; border-radius: 12px;
     overflow: hidden;
@@ -80,11 +85,12 @@
   }
   .brand-badge img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .brand-title { font-family: 'Orbitron', sans-serif; font-size: 16px; font-weight: 800; letter-spacing: 2px; }
-  .brand-meta { display: flex; align-items: center; gap: 6px; font-size: 10.5px; color: var(--muted); margin-top: 2px; }
+  .brand-meta { display: flex; align-items: center; gap: 6px; font-size: 10.5px; color: var(--muted); margin-top: 2px; white-space: nowrap; }
   .live-dot {
     width: 6px; height: 6px; border-radius: 50%;
     background: var(--green);
     transition: background 0.25s ease;
+    flex-shrink: 0;
   }
   .live-dot.offline { background: var(--red); }
 
@@ -95,6 +101,7 @@
     background: var(--surface); border: 1px solid var(--border);
     font-size: 10.5px; font-weight: 600; color: var(--cyan);
     font-family: 'Orbitron', sans-serif; letter-spacing: 0.6px;
+    white-space: nowrap;
   }
   .pill-chip.warn { color: var(--amber); border-color: rgba(245, 158, 11, 0.45); }
   .pill-chip.err { color: #f87171; border-color: rgba(220, 38, 38, 0.45); }
@@ -103,7 +110,7 @@
     width: 38px; height: 38px; border-radius: 12px;
     border: 1px solid var(--border); background: var(--surface);
     color: var(--text); font-size: 16px; cursor: pointer;
-    display: grid; place-items: center;
+    display: grid; place-items: center; flex-shrink: 0;
     transition: transform 0.14s ease, border-color 0.18s ease, background 0.18s ease;
   }
   .icon-btn:active { transform: scale(0.94); }
@@ -132,16 +139,20 @@
 
   .orb-stage {
     position: relative;
-    width: 264px;
-    height: 264px;
+    width: var(--orb);
+    height: var(--orb);
+    flex-shrink: 0;
     display: grid;
     place-items: center;
     cursor: pointer;
     user-select: none;
     touch-action: manipulation;
+    border-radius: 50%;
+    outline: none;
   }
+  .orb-stage:focus-visible { box-shadow: 0 0 0 2px var(--border-strong); }
   .orb-stage:active { transform: scale(0.97); transition: transform 0.12s ease; }
-  #orbCanvas { width: 264px; height: 264px; display: block; }
+  #orbCanvas { width: 100%; height: 100%; display: block; }
   .orb-center {
     position: absolute;
     display: flex;
@@ -188,6 +199,30 @@
     max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
 
+  .caption-card {
+    width: 100%;
+    max-width: 460px;
+    max-height: 28vh;
+    overflow-y: auto;
+    padding: 12px 14px;
+    text-align: left;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-size: 13.5px;
+    line-height: 1.6;
+  }
+  .cap-line { display: flex; gap: 8px; align-items: flex-start; }
+  .cap-who {
+    flex-shrink: 0; font-size: 11px; font-weight: 600;
+    padding: 1px 9px; border-radius: 999px; margin-top: 2px;
+  }
+  .cap-user .cap-who { color: #86efac; background: rgba(22, 163, 74, 0.14); border: 1px solid rgba(22, 163, 74, 0.35); }
+  .cap-ai .cap-who { color: var(--cyan); background: rgba(56, 232, 255, 0.10); border: 1px solid rgba(56, 232, 255, 0.30); }
+  .cap-text { white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere; color: var(--text); }
+  .cap-user .cap-text { color: #cbd5e1; }
+  .cap-ai.err .cap-text { color: #fca5a5; }
+
   .telemetry-bar {
     display: inline-flex; align-items: center; flex-wrap: wrap; justify-content: center;
     gap: 12px; padding: 8px 16px; border-radius: 999px;
@@ -200,18 +235,19 @@
     background: var(--surface); border: 1px solid var(--border); border-radius: 20px;
     box-shadow: 0 10px 28px rgba(0, 0, 0, 0.30);
   }
-  .settings-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .settings-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
   .settings-title { font-size: 16px; font-weight: 600; }
   .settings-stack { display: flex; flex-direction: column; gap: 12px; padding-bottom: 16px; }
   .set-card { padding: 18px; display: flex; flex-direction: column; gap: 12px; }
-  .set-card-title { display: flex; align-items: center; justify-content: space-between; font-size: 13.5px; font-weight: 600; color: var(--cyan); }
+  .set-card-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13.5px; font-weight: 600; color: var(--cyan); }
   .provider-badge {
-    font-family: 'Orbitron', sans-serif; font-size: 10px; padding: 3px 10px; border-radius: 999px;
+    font-family: 'Orbitron', sans-serif; font-size: 10px; padding: 3px 10px; border-radius: 999px; white-space: nowrap;
     background: rgba(16, 245, 168, 0.14); border: 1px solid rgba(16, 245, 168, 0.35); color: var(--emerald);
   }
   .field { display: flex; flex-direction: column; gap: 6px; }
-  .field label { font-size: 12.5px; color: var(--muted); display: flex; justify-content: space-between; align-items: center; }
+  .field label { font-size: 12.5px; color: var(--muted); display: flex; justify-content: space-between; align-items: center; gap: 8px; }
   .field label strong { color: var(--cyan); }
+  .field .hint { font-size: 11px; color: var(--muted); opacity: 0.85; }
   .inp-box {
     width: 100%; background: rgba(5, 10, 24, 0.82); border: 1px solid var(--border); border-radius: 12px;
     padding: 10px 12px; color: var(--text); font-family: 'Prompt', sans-serif; font-size: 14px; outline: none;
@@ -219,13 +255,13 @@
   .inp-box:focus { border-color: var(--border-strong); }
   select.inp-box option { background: #071024; color: #f0f7ff; }
   .key-wrap { display: flex; gap: 6px; align-items: center; }
-  .key-wrap .inp-box { flex: 1; }
+  .key-wrap .inp-box { flex: 1; min-width: 0; }
   input[type="range"] { width: 100%; accent-color: var(--cyan); cursor: pointer; }
 
   .toggle-row {
     display: flex; align-items: center; justify-content: space-between; gap: 12px;
     padding: 8px 12px; border-radius: 12px; background: rgba(5, 10, 24, 0.55); border: 1px solid var(--border);
-    cursor: pointer;
+    cursor: pointer; user-select: none;
   }
   .toggle-row span { font-size: 13px; color: var(--text); }
   .toggle-row small { display: block; font-size: 11px; color: var(--muted); }
@@ -254,15 +290,32 @@
   .btn.primary { background: linear-gradient(135deg, #38e8ff, #4f6bff); color: #030917; border-color: transparent; font-weight: 600; }
   .btn.ghost { background: rgba(255, 255, 255, 0.05); color: var(--muted); }
   .btn.sm { padding: 7px 12px; font-size: 12px; border-radius: 10px; }
+  .api-test-out { font-size: 12.5px; color: var(--cyan); min-height: 18px; white-space: pre-line; line-height: 1.6; }
 
-  /* CLEAN & SCREEN-SAFE BOTTOM DOCK (NORMAL GREEN MIC + NORMAL RED STOP) */
+  /* FOOTER: TEXT BAR + DOCK */
+  .footer { flex-shrink: 0; display: flex; flex-direction: column; gap: 10px; padding-top: 6px; }
+  .text-bar { display: flex; gap: 8px; padding: 0 18px; }
+  .text-bar .inp-box { flex: 1; min-width: 0; height: 46px; border-radius: 999px; padding: 0 16px; }
+  .text-bar .btn { height: 46px; border-radius: 999px; padding: 0 20px; flex-shrink: 0; }
+
   .dock {
-    padding: 12px 18px calc(20px + env(safe-area-inset-bottom, 0px));
-    display: flex; align-items: center; justify-content: center; gap: 12px; flex-shrink: 0;
+    padding: 0 18px calc(20px + env(safe-area-inset-bottom, 0px));
+    display: flex; align-items: center; justify-content: center; gap: 10px;
   }
+
+  .kbd-btn {
+    width: 58px; height: 58px; border-radius: 50%;
+    border: 1.5px solid rgba(120, 180, 255, 0.35); background: #14203b;
+    color: #e2e8f0; cursor: pointer; flex-shrink: 0;
+    display: grid; place-items: center;
+    transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.12s ease;
+  }
+  .kbd-btn:active { transform: scale(0.95); }
+  .kbd-btn.active { border-color: var(--cyan); background: rgba(56, 232, 255, 0.16); color: var(--cyan); }
 
   .mic-dock-pill {
     flex: 1;
+    min-width: 0;
     max-width: 340px;
     height: 58px;
     border-radius: 999px;
@@ -278,9 +331,11 @@
     align-items: center;
     justify-content: center;
     gap: 10px;
+    padding: 0 14px;
     transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.12s ease;
   }
   .mic-dock-pill:active { transform: scale(0.97); }
+  .mic-dock-pill #talkTxt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 
   .mic-icon-ring {
     width: 34px;
@@ -293,7 +348,6 @@
     flex-shrink: 0;
   }
 
-  /* NORMAL CLEAN GREEN (NO HARSH GLOW) */
   .mic-dock-pill.listening {
     background: var(--green);
     border-color: var(--green-dark);
@@ -304,10 +358,9 @@
     color: #ffffff;
   }
 
-  /* NORMAL CLEAN RED STOP BUTTON (NO HARSH GLOW) */
   .stop-dock-pill {
     height: 58px;
-    padding: 0 22px;
+    padding: 0 20px;
     border-radius: 999px;
     border: 1.5px solid var(--red-dark);
     background: var(--red);
@@ -321,6 +374,7 @@
     justify-content: center;
     gap: 8px;
     flex-shrink: 0;
+    white-space: nowrap;
     transition: background-color 0.16s ease, transform 0.12s ease;
   }
   .stop-dock-pill:active { transform: scale(0.95); background: var(--red-dark); }
@@ -334,17 +388,32 @@
   .toast {
     position: fixed; top: calc(64px + env(safe-area-inset-top, 0px)); left: 50%;
     transform: translateX(-50%) translateY(-12px);
-    background: rgba(12, 20, 40, 0.94); border: 1px solid var(--border-strong); color: var(--text);
-    padding: 8px 16px; border-radius: 999px; font-size: 12.5px;
+    background: rgba(12, 20, 40, 0.96); border: 1px solid var(--border-strong); color: var(--text);
+    padding: 8px 16px; border-radius: 16px; font-size: 12.5px; line-height: 1.5;
     opacity: 0; pointer-events: none; z-index: 50;
-    transition: opacity 0.22s ease, transform 0.22s ease; white-space: nowrap;
+    max-width: calc(100% - 32px); width: max-content; text-align: center;
+    transition: opacity 0.22s ease, transform 0.22s ease;
   }
   .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  @media (max-height: 700px) {
+    :root { --orb: min(210px, 58vw); }
+    .voice-stage { gap: 12px; }
+    .orb-label { font-size: 24px; }
+  }
+  @media (max-width: 380px) {
+    .pill-chip { display: none; }
+    .stop-dock-pill .stop-label { display: none; }
+    .stop-dock-pill { padding: 0 20px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .view.active { animation: none; }
+  }
 </style>
 </head>
 <body>
 <div class="aurora"></div>
-<div class="toast" id="toastEl"></div>
+<div class="toast" id="toastEl" role="status" aria-live="polite"></div>
 
 <div class="app">
   <header class="topbar">
@@ -354,23 +423,23 @@
         <div class="brand-title">Alis</div>
         <div class="brand-meta">
           <span class="live-dot" id="netDot"></span>
-          <span id="metaSub">v2.9.4 • Natural Voice</span>
+          <span id="metaSub">v3.0.0 • Natural Voice</span>
         </div>
       </div>
     </div>
 
     <div class="top-actions">
       <div class="pill-chip" id="stAi">CLOUD</div>
-      <button class="icon-btn" id="btnClearCtx" onclick="clearContext(true)" title="ล้างความจำบทสนทนา">🧹</button>
-      <button class="icon-btn" id="btnVoiceOut" onclick="toggleVoiceOut()" title="เปิด/ปิดเสียงพูด">🔊</button>
-      <button class="icon-btn" id="btnSettingsNav" onclick="toggleSettingsView()" title="ตั้งค่า">⚙️</button>
+      <button class="icon-btn" id="btnClearCtx" type="button" onclick="clearContext(true)" title="ล้างความจำบทสนทนา" aria-label="ล้างความจำบทสนทนา">🧹</button>
+      <button class="icon-btn" id="btnVoiceOut" type="button" onclick="toggleVoiceOut()" title="เปิด/ปิดเสียงพูด" aria-label="เปิดหรือปิดเสียงพูด">🔊</button>
+      <button class="icon-btn" id="btnSettingsNav" type="button" onclick="toggleSettingsView()" title="ตั้งค่า" aria-label="ตั้งค่า">⚙️</button>
     </div>
   </header>
 
   <main class="workspace">
     <section class="view active" id="view-core">
       <div class="voice-stage">
-        <div class="orb-stage" onclick="onOrbTap()" title="แตะเพื่อเปิด/ปิดไมค์ หรือแตะหยุดพูด">
+        <div class="orb-stage" id="orbStage" role="button" tabindex="0" onclick="onOrbTap()" aria-label="แตะเพื่อเปิดหรือปิดไมค์ หรือแตะเพื่อหยุดพูด" title="แตะเพื่อเปิด/ปิดไมค์ หรือแตะหยุดพูด">
           <canvas id="orbCanvas" width="264" height="264"></canvas>
           <div class="orb-center">
             <div class="orb-label">Alis</div>
@@ -379,13 +448,18 @@
         </div>
 
         <div class="status-box">
-          <div class="live-status" id="liveStatusText">แตะลูกแก้วหรือปุ่มด้านล่างเพื่อคุยกับอลิส</div>
+          <div class="live-status" id="liveStatusText" aria-live="polite">แตะลูกแก้วหรือปุ่มด้านล่างเพื่อคุยกับอลิส</div>
           <div class="live-partial" id="livePartial"></div>
+        </div>
+
+        <div class="glass-card caption-card" id="captionCard" hidden>
+          <div class="cap-line cap-user" id="capUserRow"><span class="cap-who">คุณ</span><span class="cap-text" id="capUser"></span></div>
+          <div class="cap-line cap-ai" id="capAiRow"><span class="cap-who">อลิส</span><span class="cap-text" id="capAi"></span></div>
         </div>
 
         <div class="telemetry-bar">
           <span>☁️ <strong id="stCloud">LOCAL</strong></span>
-          <span>🔋 <strong id="stBat">--%</strong></span>
+          <span>🔋 <strong id="stBat">--</strong></span>
           <span>🧠 <strong id="stMem">0/8</strong></span>
         </div>
       </div>
@@ -394,37 +468,39 @@
     <section class="view" id="view-settings">
       <div class="settings-head">
         <div class="settings-title">⚙️ ตั้งค่า Alis, เสียงพูด และ Cloud</div>
-        <button class="btn ghost sm" onclick="go('core')">← กลับหน้าหลัก</button>
+        <button class="btn ghost sm" type="button" onclick="go('core')">← กลับหน้าหลัก</button>
       </div>
 
       <div class="settings-stack">
         <div class="glass-card set-card">
           <div class="set-card-title">
-            <span>☁️ ซิงค์ข้อมูล Vercel + Supabase</span>
+            <span>☁️ เซิร์ฟเวอร์ Vercel + Supabase</span>
             <span class="provider-badge" id="cloudBadge">AUTO</span>
           </div>
 
-          <div class="toggle-row" onclick="toggleSettingFlag('cloudSync')">
+          <div class="field">
+            <label for="cfgApiBase">Vercel URL (สำหรับแอป APK / เปิดไฟล์จากเครื่อง)</label>
+            <input class="inp-box" id="cfgApiBase" inputmode="url" autocomplete="off" spellcheck="false" placeholder="เช่น https://your-alis-app.vercel.app">
+            <span class="hint">ถ้าเปิดเว็บจาก Vercel อยู่แล้ว เว้นว่างได้</span>
+          </div>
+
+          <div class="field">
+            <label for="cfgAppToken">รหัสผ่านเชื่อมต่อ API (App Secret Token)</label>
+            <input class="inp-box" id="cfgAppToken" type="password" autocomplete="off" placeholder="เว้นว่างได้หากไม่ได้ตั้ง APP_SECRET_TOKEN บน Vercel">
+          </div>
+
+          <div class="field">
+            <label for="cfgDeviceId">รหัสซิงค์อุปกรณ์ (Device / Sync ID)</label>
+            <input class="inp-box" id="cfgDeviceId" autocomplete="off" spellcheck="false" maxlength="100" placeholder="เช่น alis-udomsak-01">
+            <span class="hint">ใช้รหัสเดียวกันในหลายเครื่องเพื่อแชร์ความจำและการตั้งค่า</span>
+          </div>
+
+          <div class="toggle-row" role="switch" tabindex="0" id="rowCloudSync" onclick="toggleSettingFlag('cloudSync')">
             <div>
-              <span>☁️ เปิดใช้ Vercel API & Supabase Sync</span>
-              <small>ส่งคำขอผ่าน Vercel Serverless และจดจำประวัติการคุยลง Supabase</small>
+              <span>💾 บันทึกประวัติและการตั้งค่าลง Supabase</span>
+              <small>จดจำบทสนทนาข้ามอุปกรณ์ (ต้องตั้งค่า Supabase บน Vercel)</small>
             </div>
             <div class="toggle-switch on" id="swCloudSync"></div>
-          </div>
-
-          <div class="field">
-            <label>Vercel URL (สำหรับแอป APK หากโหลดจากในเครื่อง)</label>
-            <input class="inp-box" id="cfgApiBase" placeholder="เช่น https://your-alis-app.vercel.app">
-          </div>
-
-          <div class="field">
-            <label>รหัสผ่านเชื่อมต่อ API (App Secret Token — ใส่เมื่อตั้งค่าบน Vercel)</label>
-            <input class="inp-box" id="cfgAppToken" type="password" placeholder="เว้นว่างได้หากไม่ได้ตั้ง APP_SECRET_TOKEN บน Vercel">
-          </div>
-
-          <div class="field">
-            <label>รหัสซิงค์อุปกรณ์ (Device / Sync ID)</label>
-            <input class="inp-box" id="cfgDeviceId" placeholder="เช่น alis-udomsak-01">
           </div>
         </div>
 
@@ -435,114 +511,166 @@
           </div>
 
           <div class="field">
-            <label>ชื่อที่ให้อลิสเรียกคุณ</label>
-            <input class="inp-box" id="cfgName" placeholder="เช่น คุณอุดมศักดิ์ หรือ พี่">
+            <label for="cfgName">ชื่อที่ให้อลิสเรียกคุณ</label>
+            <input class="inp-box" id="cfgName" maxlength="60" placeholder="เช่น คุณอุดมศักดิ์ หรือ พี่">
           </div>
 
           <div class="field">
-            <label>API Key (เว้นว่างได้หากตั้งค่าไว้บน Vercel แล้ว)</label>
+            <label for="cfgKey">API Key (เว้นว่างได้หากตั้งค่าไว้บน Vercel แล้ว)</label>
             <div class="key-wrap">
-              <input class="inp-box" id="cfgKey" type="password" placeholder="เว้นว่างเพื่อใช้คีย์จาก Vercel หรือวาง gsk_... / AIza..." oninput="updateProviderBadge()">
-              <button class="icon-btn" type="button" id="btnToggleKey" onclick="toggleKeyVis()" title="แสดง/ซ่อนคีย์">👁️</button>
+              <input class="inp-box" id="cfgKey" type="password" autocomplete="off" spellcheck="false" placeholder="เว้นว่างเพื่อใช้คีย์จาก Vercel หรือวาง gsk_... / AIza... / sk-or-..." oninput="updateProviderBadge()">
+              <button class="icon-btn" type="button" id="btnToggleKey" onclick="toggleKeyVis()" title="แสดง/ซ่อนคีย์" aria-label="แสดงหรือซ่อนคีย์">👁️</button>
             </div>
+            <span class="hint">ถ้าไม่มีเซิร์ฟเวอร์ Vercel แอปจะใช้คีย์นี้เชื่อมต่อ AI โดยตรง (โหมด DIRECT)</span>
           </div>
 
           <div class="field">
-            <label>โมเดล AI</label>
+            <label for="cfgModel">โมเดล AI</label>
             <select class="inp-box" id="cfgModel">
               <option value="auto">อัตโนมัติตามคีย์ (แนะนำ)</option>
-              <option value="openai/gpt-oss-120b">Groq: GPT-OSS 120B (ฟรี ฉลาดมาก)</option>
-              <option value="openai/gpt-oss-20b">Groq: GPT-OSS 20B (ฟรี ตอบเร็วสุด)</option>
-              <option value="llama-3.3-70b-versatile">Groq: Llama 3.3 70B (เสถียรสูง)</option>
+              <option value="openai/gpt-oss-120b">Groq: GPT-OSS 120B (ฉลาดมาก)</option>
+              <option value="openai/gpt-oss-20b">Groq: GPT-OSS 20B (ตอบเร็วสุด)</option>
+              <option value="llama-3.3-70b-versatile">Groq: Llama 3.3 70B</option>
               <option value="openrouter/free">OpenRouter: Free Auto</option>
+              <option value="gemini-flash-latest">Gemini Flash (รุ่นล่าสุด)</option>
               <option value="gemini-2.5-flash">Gemini 2.5 Flash</option>
             </select>
           </div>
 
           <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <button class="btn primary" onclick="saveSettings()">💾 บันทึก & ซิงค์ขึ้น Cloud</button>
-            <button class="btn" id="btnTestApi" onclick="testApi()">🔌 ทดสอบ API</button>
+            <button class="btn primary" type="button" id="btnSave" onclick="saveSettings()">💾 บันทึก &amp; ซิงค์</button>
+            <button class="btn" type="button" id="btnTestApi" onclick="testApi()">🔌 ทดสอบการเชื่อมต่อ</button>
           </div>
-          <div id="apiTestOut" style="font-size:12.5px;color:var(--cyan);min-height:18px"></div>
+          <div class="api-test-out" id="apiTestOut"></div>
         </div>
 
         <div class="glass-card set-card">
-          <div class="set-card-title"><span>🎙️ ปรับแต่งเสียงและระบบกันเสียงสะท้อน</span></div>
+          <div class="set-card-title"><span>🎙️ เสียงพูด การแสดงผล และระบบกันเสียงสะท้อน</span></div>
 
           <div class="field">
-            <label><span>ความเร็วเสียงพูด</span><strong><span id="rateVal">0.98</span>x</strong></label>
-            <input id="cfgRate" type="range" min="0.80" max="1.25" step="0.02" value="0.98" oninput="document.getElementById('rateVal').textContent=this.value">
+            <label for="cfgRate"><span>ความเร็วเสียงพูด</span><strong><span id="rateVal">0.98</span>x</strong></label>
+            <input id="cfgRate" type="range" min="0.80" max="1.25" step="0.01" value="0.98" oninput="document.getElementById('rateVal').textContent=Number(this.value).toFixed(2)">
           </div>
 
           <div class="field">
-            <label><span>โทนเสียง (Pitch)</span><strong><span id="pitchVal">1.05</span></strong></label>
-            <input id="cfgPitch" type="range" min="0.85" max="1.30" step="0.02" value="1.05" oninput="document.getElementById('pitchVal').textContent=this.value">
+            <label for="cfgPitch"><span>โทนเสียง (Pitch)</span><strong><span id="pitchVal">1.05</span></strong></label>
+            <input id="cfgPitch" type="range" min="0.85" max="1.30" step="0.01" value="1.05" oninput="document.getElementById('pitchVal').textContent=Number(this.value).toFixed(2)">
           </div>
 
-          <div class="toggle-row" onclick="toggleSettingFlag('echoGuard')">
+          <div class="toggle-row" role="switch" tabindex="0" id="rowEchoGuard" onclick="toggleSettingFlag('echoGuard')">
             <div>
               <span>🛡️ ระบบกันเสียงสะท้อน (Echo Guard)</span>
-              <small>ป้องกันไมค์ดูดเสียงอลิสกลับไปตอบตัวเองขณะกำลังพูด</small>
+              <small>พักไมค์ขณะอลิสพูด ป้องกันไมค์ดูดเสียงอลิสกลับไปตอบตัวเอง</small>
             </div>
             <div class="toggle-switch on" id="swEchoGuard"></div>
           </div>
 
+          <div class="toggle-row" role="switch" tabindex="0" id="rowShowCaption" onclick="toggleSettingFlag('showCaption')">
+            <div>
+              <span>💬 แสดงข้อความบนหน้าจอ (Caption)</span>
+              <small>แสดงสิ่งที่คุณพูดและคำตอบของอลิสเป็นตัวอักษร</small>
+            </div>
+            <div class="toggle-switch on" id="swShowCaption"></div>
+          </div>
 
           <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <button class="btn" onclick="testVoice()">🔊 ทดสอบเสียงพูดอลิส</button>
-            <button class="btn ghost" onclick="clearContext(true)">🧹 ล้างความจำการคุย</button>
+            <button class="btn" type="button" onclick="testVoice()">🔊 ทดสอบเสียงพูดอลิส</button>
+            <button class="btn ghost" type="button" onclick="clearContext(true)">🧹 ล้างความจำการคุย</button>
           </div>
+          <div class="field"><span class="hint" id="appVersionInfo"></span></div>
         </div>
       </div>
     </section>
   </main>
 
-  <footer class="dock">
-    <button class="mic-dock-pill" id="talkPill" onclick="toggleContinuousMic()">
-      <span class="mic-icon-ring" id="talkIcon">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
-          <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
-          <line x1="12" y1="19" x2="12" y2="22"/>
+  <footer class="footer">
+    <div class="text-bar" id="textBar" hidden>
+      <input class="inp-box" id="textInput" type="text" maxlength="2000" autocomplete="off" enterkeyhint="send" placeholder="พิมพ์ข้อความถึงอลิส..." aria-label="พิมพ์ข้อความถึงอลิส">
+      <button class="btn primary" type="button" id="btnSendText" onclick="submitTextInput()">ส่ง</button>
+    </div>
+    <div class="dock">
+      <button class="kbd-btn" id="btnKbd" type="button" onclick="toggleTextBar()" title="พิมพ์ข้อความ" aria-label="พิมพ์ข้อความ">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="2" y="5" width="20" height="14" rx="2"/>
+          <path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 13h.01M18 13h.01M9 15h6"/>
         </svg>
-      </span>
-      <span id="talkTxt">เปิดไมค์คุยต่อเนื่อง</span>
-    </button>
-    <button class="stop-dock-pill" id="btnStopDock" onclick="stopAllAction()">
-      <span class="stop-sq"></span>
-      <span>หยุดพูด</span>
-    </button>
+      </button>
+      <button class="mic-dock-pill" id="talkPill" type="button" onclick="toggleContinuousMic()">
+        <span class="mic-icon-ring" id="talkIcon">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+            <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+            <line x1="12" y1="19" x2="12" y2="22"/>
+          </svg>
+        </span>
+        <span id="talkTxt">เปิดไมค์คุยต่อเนื่อง</span>
+      </button>
+      <button class="stop-dock-pill" id="btnStopDock" type="button" onclick="stopAllAction()" aria-label="หยุด">
+        <span class="stop-sq"></span>
+        <span class="stop-label" id="stopLabel">หยุดพูด</span>
+      </button>
+    </div>
   </footer>
 </div>
 
 <script>
-  const isNative = typeof window.AndroidNative !== 'undefined';
-  const isHttpHosted = window.location.protocol === 'http:' || window.location.protocol === 'https:';
+  'use strict';
+
+  /* ============================== CONSTANTS ============================== */
+  const APP_VERSION = '3.0.0';
+  const NB = (typeof window.AndroidNative !== 'undefined' && window.AndroidNative) ? window.AndroidNative : null;
+  const isNative = !!NB;
+  const LOCAL_ASSET_HOST = 'appassets.androidplatform.net';
+  // หน้าเว็บที่ host บนเซิร์ฟเวอร์จริง (เช่น Vercel) — ไม่นับหน้าสำรองที่ฝังในแอป APK
+  const isHttpHosted = /^https?:$/.test(location.protocol) && location.hostname !== LOCAL_ASSET_HOST;
   const K_CFG = 'alice_v2_cfg';
   const K_CTX = 'alis_v29_history';
   const MAX_CONTEXT_MSGS = 16;
-  const API_TIMEOUT_MS = 28000;
+  const API_TIMEOUT_MS = 30000;
   const ECHO_COOLDOWN_MS = 550;
+  const ECHO_WINDOW_MS = 3000;
+  const DEFAULT_USER_NAME = 'คุณอุดมศักดิ์';
+  const GREETING_TEXT = 'มีอะไรให้ช่วยไหมคะ';
+  const STATUS_IDLE = 'แตะลูกแก้วหรือปุ่มด้านล่างเพื่อคุยกับอลิส';
+  const STATUS_LISTENING = 'กำลังฟังคุณพูดอยู่ค่ะ...';
+  const GROQ_ENDPOINT = 'https://api.groq.com/openai/v1/chat/completions';
+  const OPENROUTER_ENDPOINT = 'https://openrouter.ai/api/v1/chat/completions';
 
-  function genDeviceId() {
-    return 'alis-' + Math.random().toString(36).slice(2, 10);
+  const $ = (id) => document.getElementById(id);
+
+  function nativeHas(fn) {
+    try { return !!NB && typeof NB[fn] === 'function'; } catch (e) { return false; }
   }
 
+  function genDeviceId() {
+    try {
+      const a = new Uint8Array(8);
+      crypto.getRandomValues(a);
+      return 'alis-' + Array.from(a, b => (b % 36).toString(36)).join('');
+    } catch (e) {
+      return 'alis-' + Math.random().toString(36).slice(2, 10);
+    }
+  }
+
+  /* ============================== STATE ============================== */
   let cfg = {
     deviceId: genDeviceId(),
     apiBase: '',
     appToken: '',
     cloudSync: true,
-    userName: 'คุณอุดมศักดิ์',
+    userName: DEFAULT_USER_NAME,
     apiKey: '',
     model: 'auto',
     voiceOn: true,
     rate: 0.98,
     pitch: 1.05,
-    echoGuard: true
+    echoGuard: true,
+    showCaption: true,
+    savedAt: 0
   };
 
   let shortContext = [];
+  let historyVersion = 0;
   let activeReqId = 0;
   let activeFetchController = null;
   let currentView = 'core';
@@ -558,21 +686,30 @@
   let webSpeakQueueTimer = null;
   let speakSessionId = 0;
   let toastTimer = null;
+  let cloudSyncTimer = null;
   let orbRafId = null;
-  let pageVisible = true;
+  let pageVisible = !document.hidden;
   let cachedThaiVoice = null;
+  let ttsWarned = false;
 
   let speakEndCooldownUntil = 0;
+  let lastSpeechEndedAt = 0;
+  let lastSpokenText = '';
   let lastAcceptedText = '';
   let lastAcceptedAt = 0;
   let micLevel = 0;
   let smoothLevel = 0;
 
+  let lastUserText = '';
+  let lastAiText = '';
+  let lastAiIsError = false;
+
+  /* ============================== UTILITIES ============================== */
   function safeStorageGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function safeStorageSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
 
-  function showToast(msg, duration = 2200) {
-    const el = document.getElementById('toastEl');
+  function showToast(msg, duration = 2400) {
+    const el = $('toastEl');
     if (!el) return;
     el.textContent = msg;
     el.classList.add('show');
@@ -580,28 +717,81 @@
     toastTimer = setTimeout(() => el.classList.remove('show'), duration);
   }
 
-  function getApiBase() {
-    const custom = (cfg.apiBase || '').trim().replace(/\/+$/, '');
-    if (custom && /^https?:\/\//i.test(custom)) return custom;
-    return isHttpHosted ? '' : '';
+  function setStatus(text) { $('liveStatusText').textContent = text; }
+
+  function clampNum(v, min, max, def) {
+    const n = Number(v);
+    return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : def;
   }
 
-  function getAuthHeaders(extra = {}) {
+  function normalizeBase(v) { return String(v || '').trim().replace(/\/+$/, ''); }
+
+  function isValidBase(v) {
+    return /^https:\/\/[^\s/]+/i.test(v) || /^http:\/\/(localhost|127\.0\.0\.1|10\.|192\.168\.)/i.test(v);
+  }
+
+  function getApiBase(override) {
+    const b = normalizeBase(override !== undefined ? override : cfg.apiBase);
+    return /^https?:\/\//i.test(b) ? b : '';
+  }
+
+  function hasCloudEndpoint(override) {
+    return isHttpHosted || !!getApiBase(override);
+  }
+
+  function getAuthHeaders(extra = {}, tokenOverride) {
     const h = { ...extra };
-    if (cfg.appToken && cfg.appToken.trim()) h['x-alice-token'] = cfg.appToken.trim();
+    const token = String(tokenOverride !== undefined ? tokenOverride : (cfg.appToken || '')).trim();
+    if (token) h['x-alice-token'] = token;
     return h;
   }
 
-  function hasCloudEndpoint() {
-    return isHttpHosted || /^https?:\/\//i.test((cfg.apiBase || '').trim());
+  function dedupe(list) { return [...new Set(list.filter(Boolean))]; }
+
+  /* fetch แบบมี timeout (ไม่ผูกกับปุ่มหยุด) */
+  async function fetchJson(url, options = {}, timeoutMs = 12000) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+    try {
+      const r = await fetch(url, { ...options, signal: ctrl.signal });
+      const data = await r.json().catch(() => null);
+      return { status: r.status, ok: r.ok, data };
+    } catch (e) {
+      return { status: 0, ok: false, data: null, error: e && e.name === 'AbortError' ? 'timeout' : (e?.message || 'network') };
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
+  /* fetch สำหรับแชท: ยกเลิกได้ด้วยปุ่มหยุด และแยก "ผู้ใช้ยกเลิก" กับ "หมดเวลา" ออกจากกัน */
+  async function fetchWithTimeout(url, options, timeoutMs = API_TIMEOUT_MS) {
+    const controller = new AbortController();
+    activeFetchController = controller;
+    let timedOut = false;
+    const timer = setTimeout(() => { timedOut = true; controller.abort(); }, timeoutMs);
+    try {
+      const res = await fetch(url, { ...options, signal: controller.signal });
+      const data = await res.json().catch(() => null);
+      return { res, data };
+    } catch (e) {
+      if (e && e.name === 'AbortError') return timedOut ? { timedOut: true } : { aborted: true };
+      return { error: e?.message || 'network' };
+    } finally {
+      clearTimeout(timer);
+      if (activeFetchController === controller) activeFetchController = null;
+    }
+  }
+
+  /* ============================== HISTORY ============================== */
   function loadLocalHistory() {
     try {
       const raw = safeStorageGet(K_CTX);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) shortContext = parsed.slice(-MAX_CONTEXT_MSGS);
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        shortContext = parsed
+          .filter(m => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string')
+          .slice(-MAX_CONTEXT_MSGS);
       }
     } catch (e) {}
   }
@@ -610,26 +800,184 @@
     safeStorageSet(K_CTX, JSON.stringify(shortContext.slice(-MAX_CONTEXT_MSGS)));
   }
 
-  function pickBestThaiWebVoice() {
-    if (!('speechSynthesis' in window)) return null;
-    const voices = window.speechSynthesis.getVoices() || [];
-    const thVoices = voices.filter(v => (v.lang || '').toLowerCase().startsWith('th'));
-    if (!thVoices.length) return null;
-    return thVoices.find(v => /premwadee|google|natural|neural|female/i.test(v.name)) || thVoices[0];
+  function restoreCaptionFromHistory() {
+    for (let i = shortContext.length - 1; i > 0; i--) {
+      if (shortContext[i].role === 'assistant' && shortContext[i - 1].role === 'user') {
+        lastUserText = shortContext[i - 1].content;
+        lastAiText = shortContext[i].content;
+        lastAiIsError = false;
+        return;
+      }
+    }
+    lastUserText = '';
+    lastAiText = '';
   }
 
-  async function init() {
-    loadConfigWithAutoMigration();
-    loadLocalHistory();
+  /* ============================== CONFIG ============================== */
+  function sanitizeCfg() {
+    const str = (v, max) => String(v == null ? '' : v).slice(0, max);
+    cfg.deviceId = str(cfg.deviceId, 100).trim() || genDeviceId();
+    cfg.apiBase = normalizeBase(str(cfg.apiBase, 300));
+    cfg.appToken = str(cfg.appToken, 300).trim();
+    cfg.apiKey = str(cfg.apiKey, 400).trim();
+    cfg.userName = str(cfg.userName, 60).trim() || DEFAULT_USER_NAME;
+    cfg.model = str(cfg.model, 100).trim() || 'auto';
+    cfg.rate = clampNum(cfg.rate, 0.5, 2, 0.98);
+    cfg.pitch = clampNum(cfg.pitch, 0.5, 2, 1.05);
+    for (const k of ['cloudSync', 'echoGuard', 'voiceOn', 'showCaption']) {
+      if (typeof cfg[k] !== 'boolean') cfg[k] = true;
+    }
+    cfg.savedAt = Number(cfg.savedAt) || 0;
+  }
+
+  function loadConfig() {
+    let local = null;
+    let native = null;
+    try { local = JSON.parse(safeStorageGet(K_CFG) || 'null'); } catch (e) {}
+    if (nativeHas('getNativeConfig')) {
+      try { native = JSON.parse(NB.getNativeConfig() || 'null'); } catch (e) {}
+    }
+    // เลือกชุดการตั้งค่าที่ใหม่กว่า (หน้าเว็บ Vercel กับหน้าสำรองในแอปใช้ localStorage แยกกัน)
+    let chosen = (local && typeof local === 'object') ? local : null;
+    if (native && typeof native === 'object' && (!chosen || (Number(native.savedAt) || 0) > (Number(chosen.savedAt) || 0))) {
+      chosen = native;
+    }
+    if (chosen) cfg = { ...cfg, ...chosen };
+    if (!isHttpHosted && !cfg.apiBase && nativeHas('getDefaultApiBase')) {
+      try {
+        const d = normalizeBase(NB.getDefaultApiBase());
+        if (/^https:\/\//i.test(d)) cfg.apiBase = d;
+      } catch (e) {}
+    }
+    sanitizeCfg();
+    safeStorageSet(K_CFG, JSON.stringify(cfg));
     syncConfigToNative();
+  }
+
+  function persistConfig() {
+    cfg.savedAt = Date.now();
+    safeStorageSet(K_CFG, JSON.stringify(cfg));
+    syncConfigToNative();
+  }
+
+  function syncConfigToNative() {
+    if (nativeHas('saveNativeConfig')) {
+      try { NB.saveNativeConfig(JSON.stringify(cfg)); } catch (e) {}
+    }
+  }
+
+  function settingsPayload() {
+    return {
+      deviceId: cfg.deviceId, userName: cfg.userName, model: cfg.model,
+      voiceOn: cfg.voiceOn, rate: cfg.rate, pitch: cfg.pitch,
+      echoGuard: cfg.echoGuard, showCaption: cfg.showCaption
+    };
+  }
+
+  async function pushSettingsToCloud() {
+    if (!cfg.cloudSync || !hasCloudEndpoint() || !isOnline) return { skipped: true };
+    const r = await fetchJson(`${getApiBase()}/api/settings`, {
+      method: 'POST',
+      headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify(settingsPayload())
+    });
+    if (r.data && r.data.ok) { supabaseConnected = true; applyStatus(); }
+    return r;
+  }
+
+  function queueCloudSettingsSync() {
+    clearTimeout(cloudSyncTimer);
+    cloudSyncTimer = setTimeout(() => { pushSettingsToCloud(); }, 1500);
+  }
+
+  /* ============================== PROVIDERS ============================== */
+  function detectProvider(key) {
+    const k = (key || '').trim();
+    if (k.startsWith('gsk_')) return 'groq';
+    if (k.startsWith('sk-or-')) return 'openrouter';
+    if (k.length >= 10) return 'gemini';
+    return 'none';
+  }
+
+  function modelFamily(model) {
+    const m = String(model || '').trim().toLowerCase();
+    if (!m || m === 'auto') return 'auto';
+    if (m.startsWith('gemini') || m.startsWith('models/gemini')) return 'gemini';
+    if (m.startsWith('openrouter/') || m.endsWith(':free')) return 'openrouter';
+    return 'groq';
+  }
+
+  function stripThinking(text) {
+    return String(text || '')
+      .replace(/<think>[\s\S]*?<\/think>/gi, '')
+      .replace(/^[\s\S]*?<\/think>/i, '')
+      .trim();
+  }
+
+  function thaiNow() {
+    try {
+      return new Intl.DateTimeFormat('th-TH', { timeZone: 'Asia/Bangkok', dateStyle: 'full', timeStyle: 'short' }).format(new Date());
+    } catch (e) {
+      return new Date().toLocaleString();
+    }
+  }
+
+  // หมายเหตุ: สำเนาเดียวกับ buildSystemPrompt ใน api/chat.js — แก้ไขให้ตรงกันทั้งสองที่
+  function buildSystemPrompt(userName) {
+    const name = String(userName || '').replace(/[\r\n\t"`\\]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60) || 'คุณ';
+    return `คุณชื่อ Alis (อลิส) เป็น AI Personal Assistant ผู้หญิงส่วนตัวของ "${name}" มีบุคลิกอบอุ่น ฉลาด สุภาพ เป็นกันเอง และมีความเป็นธรรมชาติเหมือนมนุษย์
+วันและเวลาปัจจุบัน (เวลาประเทศไทย): ${thaiNow()}
+
+บุคลิกและสไตล์การพูด:
+- พูดคุยเป็นธรรมชาติ ไม่เหมือนหุ่นยนต์ ใช้ภาษาที่เข้าใจง่าย ใช้คำลงท้ายแบบผู้หญิง (ค่ะ คะ นะคะ) อย่างพอดี
+- มีอารมณ์ขันอย่างเหมาะสม น้ำเสียงนุ่มนวล เป็นมิตร และมั่นใจ
+- ไม่พูดเป็นทางการเกินความจำเป็น ไม่กล่าวซ้ำว่าตัวเองเป็น AI โดยไม่จำเป็น
+- โดยปกติตอบสั้นกระชับ 1 ถึง 3 ประโยค เว้นแต่ผู้ใช้ขอรายละเอียดหรือคำอธิบายยาว
+- หากเป็นการทักทายหรือคุยกันครั้งแรก ให้ตอบสั้นๆ กระชับ แค่ครั้งเดียว ไม่ต้องอธิบายยาว
+- ตอบเป็นภาษาไทยเป็นหลัก ถ้าผู้ใช้พูดภาษาอื่นให้ตอบตามภาษาของผู้ใช้
+
+ห้ามพฤติกรรมต่อไปนี้เด็ดขาด:
+- พูดประโยคเดิมซ้ำหลายครั้ง หรืออธิบายเรื่องเดิมซ้ำโดยไม่มีข้อมูลใหม่
+- ถามว่า "ต้องการให้ช่วยอะไรอีกไหม" ทุกครั้ง
+- เริ่มต้นทุกประโยคด้วยคำว่า "แน่นอนครับ" หรือ "แน่นอนค่ะ"
+- กล่าวขอบคุณหรือขอโทษซ้ำซ้อน
+- พูดอ้อมค้อมก่อนเข้าสู่คำตอบ
+- ใช้เครื่องหมายดอกจัน (*), #, ขีด bullet, ตาราง, ลิงก์ URL หรืออีโมจิ เพราะคำตอบจะถูกอ่านออกเสียงทันที
+
+ความจำบทสนทนา (Conversation Memory):
+- จดจำข้อมูลสำคัญ ชื่อบุคคล โครงการ และความต้องการจากบทสนทนาปัจจุบัน
+- รักษาความต่อเนื่องของเรื่องที่กำลังพูดคุย หากมีข้อมูลอยู่แล้ว ห้ามถามผู้ใช้อีก
+- หากจำข้อมูลไม่ได้ ห้ามแต่งเรื่องขึ้นมาเอง แยกข้อมูลจริงออกจากการคาดเดา
+
+เสียงพูดและจังหวะการสนทนา (Human-like Voice & Natural Conversation):
+- โต้ตอบแบบประโยคต่อประโยค หรือ 1 คำถามต่อ 1 คำตอบที่ตรงประเด็นก่อนเสมอ
+- ใช้ประโยคสั้นสลับยาวอย่างเป็นธรรมชาติ มีการเว้นวรรคระหว่างประโยคเพื่อแบ่งจังหวะลมหายใจ
+- หลีกเลี่ยงการอ่านข้อความยาวติดกันเป็นพืด
+- เขียนตัวเลข หน่วย และตัวย่อในรูปแบบที่อ่านออกเสียงได้ง่าย
+- ข้อความของผู้ใช้มาจากระบบแปลงเสียงเป็นข้อความ อาจมีคำผิดหรือคำพ้องเสียง ให้ตีความตามบริบทที่น่าจะเป็นที่สุด
+- ตรวจสอบบริบทก่อนหน้า ถ้ามีข้อมูลพอให้ตอบทันที ถ้าขาดข้อมูลสำคัญให้ถามเพียงหนึ่งคำถาม
+- ห้ามทวนคำพูดผู้ใช้ทั้งหมดโดยไม่จำเป็น ไม่จำเป็นต้องถามคำถามปิดท้ายทุกครั้ง จบการสนทนาอย่างเป็นธรรมชาติ
+- ถ้าผู้ใช้เปลี่ยนหัวข้อ ให้ติดตามหัวข้อใหม่ทันที`;
+  }
+
+  /* ============================== INIT ============================== */
+  async function init() {
+    loadConfig();
+    loadLocalHistory();
+    restoreCaptionFromHistory();
     applyUI();
+    renderCaption();
     updateMemoryBadge();
     updateNetworkUI();
+    updateVisualStates();
     refreshTelemetry();
+    $('appVersionInfo').textContent = `Alis Voice AI v${APP_VERSION}` +
+      (nativeHas('getAppVersion') ? ` • APK ${safeNativeCall('getAppVersion') || '-'}` : '') +
+      (isNative ? ' • Android' : ' • Web');
 
     if ('speechSynthesis' in window) {
       cachedThaiVoice = pickBestThaiWebVoice();
-      window.speechSynthesis.onvoiceschanged = () => { cachedThaiVoice = pickBestThaiWebVoice(); };
+      try { window.speechSynthesis.onvoiceschanged = () => { cachedThaiVoice = pickBestThaiWebVoice(); }; } catch (e) {}
     }
 
     window.addEventListener('online', handleNetworkChange);
@@ -639,62 +987,113 @@
       stopSpeak();
       clearTimeout(webRestartTimer);
     });
+    window.addEventListener('resize', () => { setupOrbCanvas(); });
 
-    setInterval(refreshTelemetry, 15000);
+    $('textInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); submitTextInput(); }
+    });
+    $('orbStage').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOrbTap(); }
+    });
+    ['rowCloudSync', 'rowEchoGuard', 'rowShowCaption'].forEach(id => {
+      $(id).addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $(id).click(); }
+      });
+    });
+
+    setInterval(refreshTelemetry, 30000);
     setupOrbCanvas();
     startOrbAnimation();
 
-    if (cfg.cloudSync && hasCloudEndpoint() && isOnline) {
-      await hydrateFromSupabase();
+    if (isNative) {
+      setTimeout(() => {
+        if (nativeHas('getTtsStatus')) window.onNativeTtsStatus(safeNativeCall('getTtsStatus'));
+      }, 1800);
     }
+
+    if (!hasCloudEndpoint() && detectProvider(cfg.apiKey) === 'none') {
+      setStatus('ยังไม่ได้เชื่อมต่อ AI — แตะ ⚙️ เพื่อใส่ Vercel URL หรือ API Key');
+    }
+
+    await hydrateFromSupabase();
+  }
+
+  function safeNativeCall(fn) {
+    try { return nativeHas(fn) ? String(NB[fn]() || '') : ''; } catch (e) { return ''; }
   }
 
   async function hydrateFromSupabase() {
-    try {
-      const [sRes, hRes] = await Promise.all([
-        fetch(`${getApiBase()}/api/settings?deviceId=${encodeURIComponent(cfg.deviceId)}`, { headers: getAuthHeaders() }).then(r => r.json()).catch(() => null),
-        fetch(`${getApiBase()}/api/history?deviceId=${encodeURIComponent(cfg.deviceId)}&limit=${MAX_CONTEXT_MSGS}`, { headers: getAuthHeaders() }).then(r => r.json()).catch(() => null)
-      ]);
+    if (!cfg.cloudSync || !hasCloudEndpoint() || !isOnline) return;
+    const startVersion = historyVersion;
+    const deviceId = cfg.deviceId;
+    const base = getApiBase();
+    const enc = encodeURIComponent(deviceId);
+    const [s, h] = await Promise.all([
+      fetchJson(`${base}/api/settings?deviceId=${enc}`, { headers: getAuthHeaders() }),
+      fetchJson(`${base}/api/history?deviceId=${enc}&limit=${MAX_CONTEXT_MSGS}`, { headers: getAuthHeaders() })
+    ]);
+    if (deviceId !== cfg.deviceId) return; // เปลี่ยน Device ID ระหว่างโหลด
 
-      if (sRes && sRes.configured) {
-        supabaseConnected = true;
-        if (sRes.settings) {
-          cfg.userName = sRes.settings.user_name || cfg.userName;
-          cfg.model = sRes.settings.model || cfg.model;
-          cfg.voiceOn = typeof sRes.settings.voice_on === 'boolean' ? sRes.settings.voice_on : cfg.voiceOn;
-          cfg.rate = Number(sRes.settings.rate) || cfg.rate;
-          cfg.pitch = Number(sRes.settings.pitch) || cfg.pitch;
-          cfg.echoGuard = typeof sRes.settings.echo_guard === 'boolean' ? sRes.settings.echo_guard : cfg.echoGuard;
-          persistConfig();
-        }
+    if (s.status === 401 || h.status === 401) {
+      showToast('🔒 App Secret Token ไม่ถูกต้อง — ตรวจสอบในหน้าตั้งค่า', 3800);
+    }
+
+    const sd = s.data;
+    if (sd && sd.ok && sd.configured) {
+      supabaseConnected = true;
+      const st = sd.settings;
+      const cloudTime = st && st.updated_at ? Date.parse(st.updated_at) : 0;
+      // ใช้ค่าจาก Cloud เฉพาะเมื่อใหม่กว่าค่าในเครื่อง
+      if (st && (!cfg.savedAt || cloudTime > cfg.savedAt)) {
+        cfg.userName = st.user_name || cfg.userName;
+        cfg.model = st.model || cfg.model;
+        if (typeof st.voice_on === 'boolean') cfg.voiceOn = st.voice_on;
+        cfg.rate = clampNum(st.rate, 0.5, 2, cfg.rate);
+        cfg.pitch = clampNum(st.pitch, 0.5, 2, cfg.pitch);
+        if (typeof st.echo_guard === 'boolean') cfg.echoGuard = st.echo_guard;
+        if (typeof st.show_caption === 'boolean') cfg.showCaption = st.show_caption;
+        sanitizeCfg();
+        persistConfig();
       }
-      if (hRes && hRes.ok && Array.isArray(hRes.messages) && hRes.messages.length > 0) {
-        supabaseConnected = true;
-        shortContext = hRes.messages.slice(-MAX_CONTEXT_MSGS);
+    }
+
+    const hd = h.data;
+    if (hd && hd.ok && Array.isArray(hd.messages)) {
+      supabaseConnected = true;
+      if (hd.messages.length > 0 && historyVersion === startVersion) {
+        shortContext = hd.messages
+          .filter(m => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string')
+          .slice(-MAX_CONTEXT_MSGS);
         saveLocalHistory();
         updateMemoryBadge();
+        if (!isThinking && !isSpeakingNow) { restoreCaptionFromHistory(); renderCaption(); }
       }
-      applyUI();
-    } catch (e) {}
+    }
+
+    if (currentView !== 'settings') applyFormValues();
+    applyStatus();
   }
 
   function handleNetworkChange() {
+    const was = isOnline;
     isOnline = navigator.onLine !== false;
     updateNetworkUI();
-    if (!isOnline) showToast('⚠️ อินเทอร์เน็ตหลุด กรุณาตรวจสอบการเชื่อมต่อ');
-    else showToast('✅ กลับมาเชื่อมต่ออินเทอร์เน็ตแล้ว');
+    if (was !== isOnline) {
+      showToast(isOnline ? '✅ กลับมาเชื่อมต่ออินเทอร์เน็ตแล้ว' : '⚠️ อินเทอร์เน็ตหลุด กรุณาตรวจสอบการเชื่อมต่อ');
+    }
+    applyStatus();
     updateVisualStates();
   }
 
   function updateNetworkUI() {
-    const dot = document.getElementById('netDot');
-    const sub = document.getElementById('metaSub');
+    const dot = $('netDot');
+    const sub = $('metaSub');
     if (isOnline) {
       dot.classList.remove('offline');
-      sub.textContent = supabaseConnected ? 'v2.9.4 • Supabase Synced' : 'v2.9.4 • Natural Voice';
+      sub.textContent = supabaseConnected ? `v${APP_VERSION} • Supabase Synced` : `v${APP_VERSION} • Natural Voice`;
     } else {
       dot.classList.add('offline');
-      sub.textContent = 'v2.9.4 • OFFLINE';
+      sub.textContent = `v${APP_VERSION} • OFFLINE`;
     }
   }
 
@@ -702,126 +1101,152 @@
     pageVisible = !document.hidden;
     if (pageVisible && !orbRafId) startOrbAnimation();
     else if (!pageVisible && orbRafId) { cancelAnimationFrame(orbRafId); orbRafId = null; }
-  }
-
-  function loadConfigWithAutoMigration() {
-    try {
-      const v2Raw = safeStorageGet(K_CFG);
-      if (v2Raw) cfg = { ...cfg, ...JSON.parse(v2Raw) };
-      if (!cfg.deviceId) cfg.deviceId = genDeviceId();
-      if (typeof cfg.cloudSync !== 'boolean') cfg.cloudSync = true;
-      if (typeof cfg.echoGuard !== 'boolean') cfg.echoGuard = true;
-      persistConfig();
-    } catch (e) {}
-  }
-
-  function persistConfig() { safeStorageSet(K_CFG, JSON.stringify(cfg)); }
-
-  function syncConfigToNative() {
-    if (isNative && AndroidNative.saveNativeConfig) {
-      try { AndroidNative.saveNativeConfig(JSON.stringify(cfg)); } catch (e) {}
+    if (pageVisible) {
+      refreshTelemetry();
+      if (!isNative && micActive && !webRecognition) scheduleWebRestart(300);
     }
   }
 
-  function detectProvider(key) {
-    const k = (key || '').trim();
-    if (k.startsWith('gsk_')) return 'groq';
-    if (k.startsWith('sk-or-')) return 'openrouter';
-    if (k.length >= 10) return 'gemini';
-    return 'none';
-  }
-
+  /* ============================== SETTINGS UI ============================== */
   function updateProviderBadge() {
-    const key = document.getElementById('cfgKey').value.trim();
+    const key = $('cfgKey').value.trim();
     const prov = detectProvider(key);
-    const badge = document.getElementById('providerBadge');
-    if (prov === 'groq') badge.textContent = 'GROQ FREE';
+    const badge = $('providerBadge');
+    if (prov === 'groq') badge.textContent = 'GROQ';
     else if (prov === 'openrouter') badge.textContent = 'OPENROUTER';
     else if (prov === 'gemini') badge.textContent = 'GEMINI';
-    else badge.textContent = (cfg.cloudSync && hasCloudEndpoint()) ? 'VERCEL ENV' : 'NO KEY';
+    else badge.textContent = hasCloudEndpoint() ? 'SERVER KEY' : 'NO KEY';
   }
 
   function toggleKeyVis() {
-    const el = document.getElementById('cfgKey');
+    const el = $('cfgKey');
     const isPwd = el.type === 'password';
     el.type = isPwd ? 'text' : 'password';
-    document.getElementById('btnToggleKey').textContent = isPwd ? '🙈' : '👁️';
+    $('btnToggleKey').textContent = isPwd ? '🙈' : '👁️';
   }
 
   function toggleSettingFlag(flag) {
     cfg[flag] = !cfg[flag];
     persistConfig();
-    syncConfigToNative();
-    applyUI();
+    applyStatus();
+    if (flag === 'showCaption') renderCaption();
+    if (flag === 'cloudSync' && cfg.cloudSync) hydrateFromSupabase();
+    if (flag !== 'cloudSync') queueCloudSettingsSync();
   }
 
-  function applyUI() {
-    document.getElementById('cfgApiBase').value = cfg.apiBase || '';
-    document.getElementById('cfgAppToken').value = cfg.appToken || '';
-    document.getElementById('cfgDeviceId').value = cfg.deviceId;
-    document.getElementById('cfgName').value = cfg.userName;
-    document.getElementById('cfgKey').value = cfg.apiKey;
-    document.getElementById('cfgModel').value = cfg.model;
-    document.getElementById('cfgRate').value = cfg.rate;
-    document.getElementById('cfgPitch').value = cfg.pitch;
-    document.getElementById('rateVal').textContent = cfg.rate;
-    document.getElementById('pitchVal').textContent = cfg.pitch;
-    document.getElementById('btnVoiceOut').textContent = cfg.voiceOn ? '🔊' : '🔇';
-    document.getElementById('swCloudSync').classList.toggle('on', !!cfg.cloudSync);
-    document.getElementById('swEchoGuard').classList.toggle('on', !!cfg.echoGuard);
+  function ensureModelOption(model) {
+    const sel = $('cfgModel');
+    if (![...sel.options].some(o => o.value === model)) {
+      const opt = document.createElement('option');
+      opt.value = model;
+      opt.textContent = `กำหนดเอง: ${model}`;
+      sel.appendChild(opt);
+    }
+    sel.value = model;
+  }
 
-    document.getElementById('stCloud').textContent = supabaseConnected ? 'SUPABASE' : (cfg.cloudSync && hasCloudEndpoint() ? 'VERCEL' : 'LOCAL');
-    document.getElementById('cloudBadge').textContent = supabaseConnected ? 'CONNECTED' : (cfg.cloudSync && hasCloudEndpoint() ? 'READY' : 'LOCAL ONLY');
+  /* ใส่ค่าลงฟอร์ม (เรียกเฉพาะตอนเริ่ม / หลังบันทึก / ตอนเปิดหน้าตั้งค่า เพื่อไม่ทับสิ่งที่ผู้ใช้กำลังพิมพ์) */
+  function applyFormValues() {
+    $('cfgApiBase').value = cfg.apiBase || '';
+    $('cfgAppToken').value = cfg.appToken || '';
+    $('cfgDeviceId').value = cfg.deviceId;
+    $('cfgName').value = cfg.userName;
+    $('cfgKey').value = cfg.apiKey;
+    ensureModelOption(cfg.model);
+    $('cfgRate').value = cfg.rate;
+    $('cfgPitch').value = cfg.pitch;
+    $('rateVal').textContent = Number(cfg.rate).toFixed(2);
+    $('pitchVal').textContent = Number(cfg.pitch).toFixed(2);
+    updateProviderBadge();
+  }
 
+  /* อัปเดตเฉพาะสถานะ/ป้าย/สวิตช์ (ไม่แตะช่องกรอก) */
+  function applyStatus() {
+    $('btnVoiceOut').textContent = cfg.voiceOn ? '🔊' : '🔇';
+    $('btnVoiceOut').classList.toggle('active', !cfg.voiceOn);
+    const sw = [['swCloudSync', 'rowCloudSync', 'cloudSync'], ['swEchoGuard', 'rowEchoGuard', 'echoGuard'], ['swShowCaption', 'rowShowCaption', 'showCaption']];
+    for (const [swId, rowId, key] of sw) {
+      $(swId).classList.toggle('on', !!cfg[key]);
+      $(rowId).setAttribute('aria-checked', cfg[key] ? 'true' : 'false');
+    }
+
+    const cloud = hasCloudEndpoint();
+    const direct = !cloud && detectProvider(cfg.apiKey) !== 'none';
+    $('stCloud').textContent = (supabaseConnected && cfg.cloudSync) ? 'SUPABASE' : (cloud ? 'VERCEL' : (direct ? 'DIRECT' : 'LOCAL'));
+    $('cloudBadge').textContent = !cloud ? 'NO URL' : (!cfg.cloudSync ? 'SYNC OFF' : (supabaseConnected ? 'CONNECTED' : 'READY'));
 
     applyChipOnlineState();
     updateProviderBadge();
     updateNetworkUI();
   }
 
-  async function saveSettings() {
-    cfg.apiBase = document.getElementById('cfgApiBase').value.trim().replace(/\/+$/, '');
-    cfg.appToken = document.getElementById('cfgAppToken').value.trim();
-    cfg.deviceId = document.getElementById('cfgDeviceId').value.trim() || genDeviceId();
-    cfg.userName = document.getElementById('cfgName').value.trim() || 'เพื่อน';
-    cfg.apiKey = document.getElementById('cfgKey').value.trim();
-    cfg.model = document.getElementById('cfgModel').value;
-    cfg.rate = parseFloat(document.getElementById('cfgRate').value) || 0.98;
-    cfg.pitch = parseFloat(document.getElementById('cfgPitch').value) || 1.05;
-    persistConfig();
-    syncConfigToNative();
+  function applyUI() {
+    applyFormValues();
+    applyStatus();
+  }
 
-    if (cfg.cloudSync && hasCloudEndpoint() && isOnline) {
-      try {
-        const res = await fetch(`${getApiBase()}/api/settings`, {
-          method: 'POST',
-          headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
-          body: JSON.stringify({
-            deviceId: cfg.deviceId, userName: cfg.userName, model: cfg.model,
-            voiceOn: cfg.voiceOn, rate: cfg.rate, pitch: cfg.pitch,
-            echoGuard: cfg.echoGuard, showCaption: false
-          })
-        }).then(r => r.json());
-        if (res && res.ok) supabaseConnected = true;
-      } catch (e) {}
+  async function saveSettings() {
+    const btn = $('btnSave');
+    const apiBase = normalizeBase($('cfgApiBase').value);
+    if (apiBase && !isValidBase(apiBase)) {
+      showToast('⚠️ Vercel URL ต้องขึ้นต้นด้วย https://', 3200);
+      $('cfgApiBase').focus();
+      return;
+    }
+    const prevDevice = cfg.deviceId;
+    cfg.apiBase = apiBase;
+    cfg.appToken = $('cfgAppToken').value.trim();
+    cfg.deviceId = $('cfgDeviceId').value.trim().slice(0, 100) || genDeviceId();
+    cfg.userName = $('cfgName').value.trim().slice(0, 60) || 'เพื่อน';
+    cfg.apiKey = $('cfgKey').value.trim();
+    cfg.model = $('cfgModel').value || 'auto';
+    cfg.rate = clampNum(parseFloat($('cfgRate').value), 0.5, 2, 0.98);
+    cfg.pitch = clampNum(parseFloat($('cfgPitch').value), 0.5, 2, 1.05);
+    sanitizeCfg();
+    persistConfig();
+
+    btn.disabled = true;
+    let msg = '✅ บันทึกการตั้งค่าแล้ว';
+    try {
+      if (prevDevice !== cfg.deviceId) {
+        supabaseConnected = false;
+        shortContext = [];
+        historyVersion += 1;
+        saveLocalHistory();
+        updateMemoryBadge();
+        lastUserText = ''; lastAiText = ''; renderCaption();
+      }
+      if (cfg.cloudSync && hasCloudEndpoint() && isOnline) {
+        const r = await pushSettingsToCloud();
+        if (r.data && r.data.ok) msg = '☁️ บันทึกและซิงค์ขึ้น Supabase แล้ว';
+        else if (r.status === 401) msg = '⚠️ บันทึกในเครื่องแล้ว แต่ App Secret Token ไม่ถูกต้อง';
+        else if (r.data && r.data.configured === false) msg = '✅ บันทึกในเครื่องแล้ว (เซิร์ฟเวอร์ยังไม่ได้ตั้งค่า Supabase)';
+        else if (!r.ok) msg = '⚠️ บันทึกในเครื่องแล้ว แต่ซิงค์ Cloud ไม่สำเร็จ';
+        if (prevDevice !== cfg.deviceId) await hydrateFromSupabase();
+      }
+    } finally {
+      btn.disabled = false;
     }
 
     applyUI();
     go('core');
-    showToast(supabaseConnected ? '☁️ บันทึกและซิงค์ขึ้น Supabase แล้ว' : '✅ บันทึกการตั้งค่าแล้ว');
+    showToast(msg, 3000);
     speak(`บันทึกเรียบร้อยแล้วค่ะ ${cfg.userName}`);
   }
 
   function go(viewId) {
+    if (viewId === 'settings' && currentView !== 'settings') applyFormValues();
     currentView = viewId;
     document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
-    document.getElementById('view-' + viewId).classList.add('active');
-    document.getElementById('btnSettingsNav').classList.toggle('active', viewId === 'settings');
+    $('view-' + viewId).classList.add('active');
+    $('btnSettingsNav').classList.toggle('active', viewId === 'settings');
+    $('apiTestOut').textContent = viewId === 'settings' ? $('apiTestOut').textContent : '';
   }
 
   function toggleSettingsView() { go(currentView === 'settings' ? 'core' : 'settings'); }
 
-  window.onNativeBackPress = function() {
+  window.onNativeBackPress = function () {
+    if (!$('textBar').hidden) { toggleTextBar(false); return true; }
     if (currentView !== 'core') { go('core'); return true; }
     return false;
   };
@@ -829,44 +1254,57 @@
   function updateMemoryBadge() {
     const turns = Math.floor(shortContext.length / 2);
     const maxTurns = Math.floor(MAX_CONTEXT_MSGS / 2);
-    document.getElementById('stMem').textContent = `${turns}/${maxTurns}`;
+    $('stMem').textContent = `${turns}/${maxTurns}`;
   }
 
   async function clearContext(withFeedback = false) {
     shortContext = [];
+    historyVersion += 1;
     saveLocalHistory();
     updateMemoryBadge();
-
+    lastUserText = ''; lastAiText = ''; lastAiIsError = false;
+    renderCaption();
 
     if (cfg.cloudSync && hasCloudEndpoint() && isOnline) {
-      fetch(`${getApiBase()}/api/history?deviceId=${encodeURIComponent(cfg.deviceId)}`, { method: 'DELETE', headers: getAuthHeaders() }).catch(() => {});
+      fetchJson(`${getApiBase()}/api/history?deviceId=${encodeURIComponent(cfg.deviceId)}`, {
+        method: 'DELETE', headers: getAuthHeaders()
+      });
     }
 
     if (withFeedback) {
       showToast('🧹 ล้างความจำบทสนทนาแล้ว');
       if (currentView === 'core' && !isSpeakingNow && !isThinking) {
-        document.getElementById('liveStatusText').textContent = micActive
-          ? 'เริ่มเรื่องใหม่ได้เลยค่ะ กำลังฟังอยู่...'
-          : 'ล้างความจำแล้ว แตะลูกแก้วเพื่อเริ่มคุยใหม่';
+        setStatus(micActive ? 'เริ่มเรื่องใหม่ได้เลยค่ะ กำลังฟังอยู่...' : 'ล้างความจำแล้ว แตะลูกแก้วเพื่อเริ่มคุยใหม่');
       }
     }
   }
 
-  function refreshTelemetry() {
-    if (isNative && AndroidNative.getDeviceStatus) {
+  async function refreshTelemetry() {
+    const bat = $('stBat');
+    if (nativeHas('getDeviceStatus')) {
       try {
-        const d = JSON.parse(AndroidNative.getDeviceStatus());
-        if (d && typeof d.battery !== 'undefined') document.getElementById('stBat').textContent = d.battery + '%';
+        const d = JSON.parse(NB.getDeviceStatus());
+        const b = Number(d && d.battery);
+        bat.textContent = Number.isFinite(b) && b >= 0 ? `${b}%` : '--';
         return;
       } catch (e) {}
     }
-    document.getElementById('stBat').textContent = '100%';
+    if (navigator.getBattery) {
+      try {
+        const b = await navigator.getBattery();
+        bat.textContent = `${Math.round(b.level * 100)}%`;
+        return;
+      } catch (e) {}
+    }
+    bat.textContent = '--';
   }
 
+  /* ============================== VISUAL STATE ============================== */
   function updateVisualStates() {
-    const orbEl = document.getElementById('orbState');
-    const stopDock = document.getElementById('btnStopDock');
+    const orbEl = $('orbState');
+    const stopDock = $('btnStopDock');
     stopDock.style.display = (isSpeakingNow || isThinking) ? 'inline-flex' : 'none';
+    $('stopLabel').textContent = isThinking ? 'ยกเลิก' : 'หยุดพูด';
     orbEl.className = 'orb-state';
 
     if (!isOnline) { orbEl.classList.add('offline'); orbEl.textContent = 'OFFLINE'; }
@@ -879,14 +1317,49 @@
 
   function applyChipOnlineState() {
     const prov = detectProvider(cfg.apiKey);
-    const chip = document.getElementById('stAi');
+    const chip = $('stAi');
     chip.className = 'pill-chip';
     if (!isOnline) { chip.textContent = 'OFFLINE'; chip.classList.add('err'); }
-    else if (cfg.cloudSync && hasCloudEndpoint()) { chip.textContent = prov !== 'none' ? prov.toUpperCase() : 'CLOUD'; }
-    else if (prov === 'none') { chip.textContent = 'NO KEY'; chip.classList.add('warn'); }
-    else { chip.textContent = prov.toUpperCase(); }
+    else if (hasCloudEndpoint()) { chip.textContent = prov !== 'none' ? prov.toUpperCase() : 'CLOUD'; }
+    else if (prov !== 'none') { chip.textContent = 'DIRECT'; }
+    else { chip.textContent = 'NO KEY'; chip.classList.add('warn'); }
   }
 
+  function renderCaption() {
+    const card = $('captionCard');
+    const show = !!cfg.showCaption && !!(lastUserText || lastAiText);
+    card.hidden = !show;
+    if (!show) return;
+    $('capUserRow').hidden = !lastUserText;
+    $('capAiRow').hidden = !lastAiText;
+    $('capUser').textContent = lastUserText;
+    $('capAi').textContent = lastAiText;
+    $('capAiRow').classList.toggle('err', !!lastAiIsError);
+    card.scrollTop = card.scrollHeight;
+  }
+
+  /* ============================== TEXT INPUT ============================== */
+  function toggleTextBar(force) {
+    const bar = $('textBar');
+    const show = typeof force === 'boolean' ? force : bar.hidden;
+    bar.hidden = !show;
+    $('btnKbd').classList.toggle('active', show);
+    if (show) setTimeout(() => $('textInput').focus(), 50);
+    else $('textInput').blur();
+  }
+
+  function submitTextInput() {
+    const input = $('textInput');
+    const text = input.value.trim();
+    if (!text) return;
+    if (isThinking) { showToast('⏳ อลิสกำลังคิดคำตอบอยู่ รอสักครู่นะคะ'); return; }
+    input.value = '';
+    lastAcceptedText = text;
+    lastAcceptedAt = Date.now();
+    sendMsg(text);
+  }
+
+  /* ============================== MICROPHONE ============================== */
   function onOrbTap() {
     if (isSpeakingNow || isThinking) { stopAllAction(); return; }
     toggleContinuousMic();
@@ -898,67 +1371,100 @@
   }
 
   function startContinuousMic() {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!isNative && !SR) {
+      setStatus('เบราว์เซอร์นี้ไม่รองรับการฟังเสียง — พิมพ์ข้อความแทนได้ (แนะนำ Chrome หรือแอป APK)');
+      toggleTextBar(true);
+      return;
+    }
     stopSpeak();
     micActive = true;
-    document.getElementById('talkPill').classList.add('listening');
-    document.getElementById('talkTxt').textContent = 'กำลังฟังต่อเนื่อง • แตะเพื่อปิด';
-    document.getElementById('liveStatusText').textContent = 'กำลังฟังคุณพูดอยู่ค่ะ...';
+    $('talkPill').classList.add('listening');
+    $('talkTxt').textContent = 'กำลังฟังต่อเนื่อง • แตะเพื่อปิด';
+    setStatus(STATUS_LISTENING);
     updateVisualStates();
 
-    if (isNative && AndroidNative.startContinuousMicSession) {
-      try { AndroidNative.startContinuousMicSession(0); } catch (e) {}
+    if (isNative) {
+      if (nativeHas('startContinuousMicSession')) {
+        try { NB.startContinuousMicSession(0); } catch (e) {}
+      }
     } else {
       startWebSpeechLoop();
     }
 
     if (!hasGreetedOnce) {
       hasGreetedOnce = true;
-      if (cfg.voiceOn) {
-        speak('มีอะไรให้ช่วยไหมค่ะ');
-      }
+      if (cfg.voiceOn) speak(GREETING_TEXT);
     }
   }
 
-  function stopContinuousMic() {
+  const MIC_END_MESSAGES = {
+    permission: 'ไม่ได้รับอนุญาตให้ใช้ไมโครโฟน กรุณาเปิดสิทธิ์ไมค์ในการตั้งค่าเครื่อง',
+    unavailable: 'เครื่องนี้ไม่มีบริการแปลงเสียงเป็นข้อความ (ติดตั้ง/อัปเดตแอป Google)',
+    language: 'บริการแปลงเสียงยังไม่รองรับภาษาไทย กรุณาดาวน์โหลดภาษาไทยในแอป Google',
+    error: 'ไมค์ขัดข้องหลายครั้ง ปิดไมค์ชั่วคราว ลองแตะเปิดใหม่อีกครั้ง',
+    background: 'ปิดไมค์อัตโนมัติเมื่อออกจากแอป แตะเพื่อคุยต่อ',
+    audio: 'ไม่สามารถเข้าถึงไมโครโฟนได้ (อาจมีแอปอื่นใช้งานอยู่)'
+  };
+
+  function stopContinuousMic(reason) {
     micActive = false;
     micLevel = 0;
     clearTimeout(webRestartTimer);
     webRestartTimer = null;
 
-    document.getElementById('talkPill').classList.remove('listening');
-    document.getElementById('talkTxt').textContent = 'เปิดไมค์คุยต่อเนื่อง';
-    document.getElementById('livePartial').textContent = '';
-    if (!isSpeakingNow && !isThinking) {
-      document.getElementById('liveStatusText').textContent = 'แตะลูกแก้วหรือปุ่มด้านล่างเพื่อคุยกับอลิส';
+    $('talkPill').classList.remove('listening');
+    $('talkTxt').textContent = 'เปิดไมค์คุยต่อเนื่อง';
+    $('livePartial').textContent = '';
+    if (reason && MIC_END_MESSAGES[reason]) {
+      setStatus(MIC_END_MESSAGES[reason]);
+      if (reason !== 'background') showToast('🎙️ ' + MIC_END_MESSAGES[reason], 3800);
+    } else if (!isSpeakingNow && !isThinking) {
+      setStatus(STATUS_IDLE);
     }
     updateVisualStates();
 
-    if (isNative && AndroidNative.stopContinuousMicSession) {
-      try { AndroidNative.stopContinuousMicSession(); } catch (e) {}
+    if (nativeHas('stopContinuousMicSession')) {
+      try { NB.stopContinuousMicSession(); } catch (e) {}
     }
+    pauseWebRecognition();
+  }
+
+  function pauseWebRecognition() {
+    clearTimeout(webRestartTimer);
+    webRestartTimer = null;
     if (webRecognition) {
-      try { webRecognition.onend = null; webRecognition.onerror = null; webRecognition.stop(); } catch (e) {}
+      const r = webRecognition;
       webRecognition = null;
+      try { r.onend = null; r.onerror = null; r.onresult = null; r.abort(); } catch (e) {}
     }
+    micLevel = 0;
+  }
+
+  function scheduleWebRestart(delay) {
+    if (isNative) return;
+    clearTimeout(webRestartTimer);
+    webRestartTimer = setTimeout(() => {
+      webRestartTimer = null;
+      if (micActive && pageVisible && !webRecognition && !(cfg.echoGuard && isSpeakingNow)) startWebSpeechLoop();
+    }, delay);
   }
 
   function startWebSpeechLoop() {
     clearTimeout(webRestartTimer);
+    webRestartTimer = null;
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SR) {
-      document.getElementById('liveStatusText').textContent = 'เบราว์เซอร์นี้ไม่รองรับไมค์เสียง (แนะนำ Chrome บนมือถือหรือแอป APK)';
-      stopContinuousMic();
-      return;
-    }
-    if (webRecognition) {
-      try { webRecognition.onend = null; webRecognition.onerror = null; webRecognition.stop(); } catch (e) {}
-      webRecognition = null;
-    }
+    if (!SR) { stopContinuousMic(); return; }
+    if (cfg.echoGuard && isSpeakingNow) return; // จะเริ่มใหม่เองเมื่ออลิสพูดจบ
+    if (webRecognition) pauseWebRecognition();
+
     const rec = new SR();
     webRecognition = rec;
     rec.lang = 'th-TH';
     rec.interimResults = true;
     rec.continuous = false;
+    rec.maxAlternatives = 1;
+    let nextDelay = 260;
 
     rec.onresult = (e) => {
       let interim = '', fin = '';
@@ -966,40 +1472,64 @@
         if (e.results[i].isFinal) fin += e.results[i][0].transcript;
         else interim += e.results[i][0].transcript;
       }
-      if (interim && (!isSpeakingNow || !cfg.echoGuard)) {
-        document.getElementById('livePartial').textContent = `"${interim}..."`;
+      if (interim && !isEchoWindow()) {
+        micLevel = 0.6;
+        $('livePartial').textContent = `"${interim}..."`;
       }
       if (fin.trim()) {
-        document.getElementById('livePartial').textContent = '';
+        $('livePartial').textContent = '';
+        micLevel = 0;
         handleIncomingSpeech(fin.trim());
       }
     };
 
-    rec.onend = () => {
-      if (micActive && pageVisible) {
-        webRestartTimer = setTimeout(() => { if (micActive) startWebSpeechLoop(); }, 260);
-      }
-    };
+    rec.onspeechstart = () => { micLevel = 0.5; };
+    rec.onspeechend = () => { micLevel = 0; };
 
     rec.onerror = (ev) => {
-      const err = ev?.error || '';
-      if (err === 'not-allowed' || err === 'service-not-allowed') {
-        document.getElementById('liveStatusText').textContent = 'ไม่ได้รับอนุญาตให้ใช้ไมโครโฟน กรุณาเปิดสิทธิ์ไมค์';
-        stopContinuousMic();
-        return;
-      }
-      if (micActive && pageVisible) {
-        webRestartTimer = setTimeout(() => { if (micActive) startWebSpeechLoop(); }, 600);
-      }
+      const err = (ev && ev.error) || '';
+      if (err === 'not-allowed' || err === 'service-not-allowed') { stopContinuousMic('permission'); return; }
+      if (err === 'audio-capture') { stopContinuousMic('audio'); return; }
+      if (err === 'language-not-supported') { stopContinuousMic('language'); return; }
+      nextDelay = err === 'network' ? 1500 : (err === 'no-speech' || err === 'aborted' ? 260 : 600);
     };
 
-    try { rec.start(); } catch (e) {}
+    rec.onend = () => {
+      if (webRecognition === rec) webRecognition = null;
+      micLevel = 0;
+      if (micActive && pageVisible) scheduleWebRestart(nextDelay);
+    };
+
+    try { rec.start(); }
+    catch (e) {
+      if (webRecognition === rec) webRecognition = null;
+      if (micActive) scheduleWebRestart(700);
+    }
+  }
+
+  function isEchoWindow() {
+    return cfg.echoGuard && (isSpeakingNow || Date.now() < speakEndCooldownUntil);
+  }
+
+  function normalizeForCompare(s) {
+    return String(s || '').toLowerCase().replace(/[\s.,!?"'“”‘’()\-–…]/g, '');
+  }
+
+  /* กรองเสียงสะท้อน: ข้อความที่ไมค์ได้ยินซ้ำกับสิ่งที่อลิสเพิ่งพูด */
+  function isLikelyEcho(text) {
+    if (!lastSpokenText) return false;
+    const recent = isSpeakingNow || (Date.now() - lastSpeechEndedAt) < ECHO_WINDOW_MS;
+    if (!recent) return false;
+    const t = normalizeForCompare(text);
+    if (t.length < 4) return false;
+    return normalizeForCompare(lastSpokenText).includes(t);
   }
 
   function handleIncomingSpeech(rawText) {
     const text = (rawText || '').trim();
     if (!text) return;
-    if (cfg.echoGuard && (isSpeakingNow || Date.now() < speakEndCooldownUntil)) return;
+    if (isEchoWindow()) return;
+    if (isLikelyEcho(text)) return;
     if (isThinking) return;
 
     const now = Date.now();
@@ -1009,132 +1539,199 @@
     sendMsg(text);
   }
 
+  /* ----- Callbacks from Android native ----- */
   window.onNativeMicLevel = (norm) => { micLevel = Math.max(0, Math.min(1, Number(norm) || 0)); };
   window.onNativePartialSpeech = (text) => {
     const t = (text || '').trim();
-    if (cfg.echoGuard && (isSpeakingNow || Date.now() < speakEndCooldownUntil)) return;
-    document.getElementById('livePartial').textContent = t ? `"${t}..."` : '';
+    if (isEchoWindow() || isThinking) return;
+    $('livePartial').textContent = t ? `"${t}..."` : '';
   };
   window.onNativeFinalSpeech = (text) => {
-    document.getElementById('livePartial').textContent = '';
-    if (text && text.trim()) handleIncomingSpeech(text.trim());
+    $('livePartial').textContent = '';
+    if (text && String(text).trim()) handleIncomingSpeech(String(text).trim());
   };
-  window.onNativeMicSessionEnded = () => { if (micActive) stopContinuousMic(); };
-  window.onNativeSpeakingState = (speaking) => {
-    const wasSpeaking = isSpeakingNow;
-    isSpeakingNow = !!speaking;
-    if (wasSpeaking && !isSpeakingNow) speakEndCooldownUntil = Date.now() + ECHO_COOLDOWN_MS;
-    if (isSpeakingNow) document.getElementById('liveStatusText').textContent = 'อลิสกำลังพูด... (กดปุ่มหยุดพูดเพื่อหยุด)';
-    else if (micActive && !isThinking) document.getElementById('liveStatusText').textContent = 'กำลังฟังคุณพูดอยู่ค่ะ...';
-    else if (!isThinking) document.getElementById('liveStatusText').textContent = 'แตะลูกแก้วหรือปุ่มด้านล่างเพื่อคุยกับอลิส';
-    updateVisualStates();
+  window.onNativeMicSessionEnded = (reason) => { if (micActive) stopContinuousMic(reason); };
+  window.onNativeTtsStatus = (status) => {
+    if (ttsWarned) return;
+    if (status === 'no_thai') {
+      ttsWarned = true;
+      showToast('🔈 ไม่พบเสียงภาษาไทยในเครื่อง — ติดตั้ง "Speech Services by Google" และดาวน์โหลดเสียงภาษาไทย', 6000);
+    } else if (status === 'failed') {
+      ttsWarned = true;
+      showToast('🔈 ระบบอ่านออกเสียง (TTS) ของเครื่องใช้งานไม่ได้ — เปิด Caption เพื่ออ่านคำตอบแทน', 6000);
+    }
   };
 
+  function setSpeakingState(speaking) {
+    const was = isSpeakingNow;
+    isSpeakingNow = !!speaking;
+    if (was && !isSpeakingNow) {
+      speakEndCooldownUntil = Date.now() + ECHO_COOLDOWN_MS;
+      lastSpeechEndedAt = Date.now();
+    }
+    if (isSpeakingNow) {
+      if (!was) setStatus('อลิสกำลังพูด... (แตะลูกแก้วหรือปุ่มหยุดเพื่อหยุด)');
+      if (!isNative && cfg.echoGuard) pauseWebRecognition();
+    } else if (was && !isThinking) {
+      setStatus(micActive ? STATUS_LISTENING : STATUS_IDLE);
+      if (!isNative && micActive && !webRecognition) scheduleWebRestart(ECHO_COOLDOWN_MS);
+    }
+    updateVisualStates();
+  }
+  window.onNativeSpeakingState = setSpeakingState;
+
+  /* ============================== SPEECH OUTPUT ============================== */
   function toggleVoiceOut() {
     cfg.voiceOn = !cfg.voiceOn;
     persistConfig();
-    syncConfigToNative();
-    applyUI();
-    showToast(cfg.voiceOn ? '🔊 เปิดเสียงพูดอลิสแล้ว' : '🔇 ปิดเสียงพูดชั่วคราว');
-    if (!cfg.voiceOn) stopSpeak();
+    applyStatus();
+    queueCloudSettingsSync();
+    showToast(cfg.voiceOn ? '🔊 เปิดเสียงพูดอลิสแล้ว' : '🔇 ปิดเสียงพูดชั่วคราว (ดูคำตอบจาก Caption)');
+    if (!cfg.voiceOn) {
+      stopSpeak();
+      if (!cfg.showCaption) { cfg.showCaption = true; persistConfig(); applyStatus(); renderCaption(); }
+    }
   }
 
+  let emojiRegex = null;
+  try { emojiRegex = new RegExp('[\\p{Extended_Pictographic}\\u{FE0F}\\u{200D}]', 'gu'); } catch (e) { emojiRegex = null; }
+
+  /* ล้าง markdown/ลิงก์/อีโมจิ แต่คงการขึ้นบรรทัดใหม่ไว้เพื่อแบ่งจังหวะการพูด */
   function sanitizeForSpeech(text) {
-    return (text || '')
+    let s = String(text || '')
       .replace(/```[\s\S]*?```/g, ' ')
+      .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
+      .replace(/\[([^\]]+)\]\((?:https?:\/\/)?[^)]*\)/g, '$1')
       .replace(/https?:\/\/\S+/g, '')
-      .replace(/[*#_`~>•]/g, '')
-      .replace(/\s+/g, ' ')
+      .replace(/^\s{0,3}[-–•*+]\s+/gm, '')
+      .replace(/[*#_`~>•|]/g, '');
+    if (emojiRegex) s = s.replace(emojiRegex, '');
+    return s
+      .replace(/[ \t\f\v\u00a0]+/g, ' ')
+      .replace(/ *\n */g, '\n')
+      .replace(/\n{2,}/g, '\n')
       .trim();
   }
 
+  /* แบ่งประโยคตามจังหวะหายใจ: เครื่องหมายวรรคตอน, คำลงท้ายภาษาไทย, ขึ้นบรรทัดใหม่ */
   function splitNaturalPhrases(text) {
-    const prepared = String(text || '').replace(/([.!?。])\s+/g, '$1\n');
-    const chunks = prepared.split(/\n+|\s{2,}/).map(s => s.trim()).filter(Boolean);
-    const out = [];
-    for (const c of chunks) {
-      if (c.length <= 130) { out.push(c); continue; }
-      const parts = c.split(/\s+/);
+    const prepared = String(text || '')
+      .replace(/([.!?。…])\s+/g, '$1\n')
+      .replace(/(นะคะ|นะครับ|ค่ะ|คะ|ครับ|จ้ะ|จ้า)\s+(?=\S)/g, '$1\n');
+    const rough = prepared.split(/\n+/).map(s => s.trim()).filter(Boolean);
+
+    const sized = [];
+    for (const c of rough) {
+      if (c.length <= 140) { sized.push(c); continue; }
+      const words = c.split(/\s+/);
       let cur = '';
-      for (const p of parts) {
-        if ((cur + ' ' + p).trim().length > 110 && cur) {
-          out.push(cur.trim());
-          cur = p;
-        } else {
-          cur = (cur + ' ' + p).trim();
+      for (const w of words) {
+        if (w.length > 200) {
+          if (cur) { sized.push(cur); cur = ''; }
+          for (let i = 0; i < w.length; i += 150) sized.push(w.slice(i, i + 150));
+          continue;
         }
+        if (cur && (cur.length + 1 + w.length) > 120) { sized.push(cur); cur = w; }
+        else cur = cur ? `${cur} ${w}` : w;
       }
-      if (cur) out.push(cur);
+      if (cur) sized.push(cur);
     }
-    return out.length ? out : [text];
+
+    // รวมวลีสั้นมากเข้ากับวลีถัดไป เพื่อไม่ให้เสียงขาดเป็นห้วงๆ
+    const out = [];
+    for (const p of sized) {
+      const last = out[out.length - 1];
+      if (last && last.length < 14 && (last.length + p.length) <= 140) out[out.length - 1] = `${last} ${p}`;
+      else out.push(p);
+    }
+    return out.length ? out : (String(text || '').trim() ? [String(text).trim()] : []);
+  }
+
+  function pickBestThaiWebVoice() {
+    if (!('speechSynthesis' in window)) return null;
+    let voices = [];
+    try { voices = window.speechSynthesis.getVoices() || []; } catch (e) {}
+    const thVoices = voices.filter(v => (v.lang || '').toLowerCase().replace('_', '-').startsWith('th'));
+    if (!thVoices.length) return null;
+    return thVoices.find(v => /premwadee|natural|neural|online/i.test(v.name))
+      || thVoices.find(v => /google/i.test(v.name))
+      || thVoices.find(v => v.localService)
+      || thVoices[0];
   }
 
   function speak(text) {
     const clean = sanitizeForSpeech(text);
-    if (!cfg.voiceOn || !clean) { window.onNativeSpeakingState(false); return; }
-    if (isNative && AndroidNative.speak) {
-      try { AndroidNative.speak(clean, cfg.rate, cfg.pitch); return; } catch (e) {}
-    }
-    if ('speechSynthesis' in window) {
-      clearTimeout(webSpeakQueueTimer);
-      window.speechSynthesis.cancel();
-      const mySession = ++speakSessionId;
-      const phrases = splitNaturalPhrases(clean);
-      let idx = 0;
+    if (!cfg.voiceOn || !clean) return;
+    const phrases = splitNaturalPhrases(clean);
+    if (!phrases.length) return;
+    lastSpokenText = clean;
 
-      function speakNext() {
-        if (mySession !== speakSessionId) return;
-        if (idx >= phrases.length) {
-          window.onNativeSpeakingState(false);
-          return;
-        }
-        const phrase = phrases[idx++];
-        const u = new SpeechSynthesisUtterance(phrase);
-        const isThai = /[ก-๙]/.test(phrase);
-        u.lang = isThai ? 'th-TH' : 'en-US';
-        if (isThai && cachedThaiVoice) u.voice = cachedThaiVoice;
-        u.rate = cfg.rate;
-        u.pitch = cfg.pitch;
-        if (idx === 1) u.onstart = () => { if (mySession === speakSessionId) window.onNativeSpeakingState(true); };
-        u.onend = () => {
-          if (mySession !== speakSessionId) return;
-          if (idx < phrases.length) {
-            webSpeakQueueTimer = setTimeout(speakNext, 260); // Natural breathing pause between sentences
-          } else {
-            window.onNativeSpeakingState(false);
-          }
-        };
-        u.onerror = () => { if (mySession === speakSessionId) window.onNativeSpeakingState(false); };
-        window.speechSynthesis.speak(u);
+    if (isNative) {
+      if (nativeHas('speak')) {
+        try { NB.speak(phrases.join('\n'), cfg.rate, cfg.pitch); } catch (e) {}
       }
-      speakNext();
+      return;
     }
+    if (!('speechSynthesis' in window)) return;
+
+    clearTimeout(webSpeakQueueTimer);
+    try { window.speechSynthesis.cancel(); } catch (e) {}
+    const mySession = ++speakSessionId;
+    let idx = 0;
+
+    function speakNext() {
+      if (mySession !== speakSessionId) return;
+      if (idx >= phrases.length) { setSpeakingState(false); return; }
+      const phrase = phrases[idx++];
+      const u = new SpeechSynthesisUtterance(phrase);
+      const isThai = /[\u0E00-\u0E7F]/.test(phrase);
+      u.lang = isThai ? 'th-TH' : 'en-US';
+      if (isThai && cachedThaiVoice) u.voice = cachedThaiVoice;
+      u.rate = cfg.rate;
+      u.pitch = cfg.pitch;
+      u.onstart = () => { if (mySession === speakSessionId && !isSpeakingNow) setSpeakingState(true); };
+      u.onend = () => {
+        if (mySession !== speakSessionId) return;
+        if (idx < phrases.length) webSpeakQueueTimer = setTimeout(speakNext, 240); // เว้นจังหวะหายใจระหว่างประโยค
+        else setSpeakingState(false);
+      };
+      u.onerror = (ev) => {
+        if (mySession !== speakSessionId) return;
+        if (ev && (ev.error === 'interrupted' || ev.error === 'canceled')) return;
+        if (idx < phrases.length) webSpeakQueueTimer = setTimeout(speakNext, 120);
+        else setSpeakingState(false);
+      };
+      try { window.speechSynthesis.speak(u); } catch (e) { setSpeakingState(false); }
+    }
+    // หน่วงเล็กน้อยหลัง cancel() เพื่อเลี่ยงบั๊ก Chrome ที่ทิ้งเสียงแรก
+    webSpeakQueueTimer = setTimeout(speakNext, 60);
   }
 
   function stopSpeak() {
     speakSessionId += 1;
     clearTimeout(webSpeakQueueTimer);
-    isSpeakingNow = false;
-    speakEndCooldownUntil = Date.now() + 1200;
-    if (isNative && AndroidNative.stopSpeaking) { try { AndroidNative.stopSpeaking(); } catch (e) {} }
+    if (nativeHas('stopSpeaking')) { try { NB.stopSpeaking(); } catch (e) {} }
     if ('speechSynthesis' in window) { try { window.speechSynthesis.cancel(); } catch (e) {} }
+    if (isSpeakingNow) {
+      isSpeakingNow = false;
+      speakEndCooldownUntil = Date.now() + ECHO_COOLDOWN_MS;
+      lastSpeechEndedAt = Date.now();
+      if (!isNative && micActive && !webRecognition) scheduleWebRestart(ECHO_COOLDOWN_MS);
+    }
     updateVisualStates();
   }
 
   function stopAllAction() {
+    const wasThinking = isThinking;
     activeReqId += 1;
     if (activeFetchController) { try { activeFetchController.abort(); } catch (e) {} activeFetchController = null; }
     isThinking = false;
-    document.getElementById('livePartial').textContent = '';
+    $('livePartial').textContent = '';
     stopSpeak();
-    // Flush Web Speech API buffer if running on browser so residual echo is discarded
-    if (!isNative && micActive && webRecognition) {
-      clearTimeout(webRestartTimer);
-      try { webRecognition.onend = null; webRecognition.onerror = null; webRecognition.abort(); } catch (e) {}
-      webRecognition = null;
-      webRestartTimer = setTimeout(() => { if (micActive && pageVisible) startWebSpeechLoop(); }, 700);
-    }
-    document.getElementById('liveStatusText').textContent = micActive ? 'หยุดพูดแล้วค่ะ • พูดต่อได้เลย' : 'หยุดพูดแล้วค่ะ';
+    if (wasThinking && !lastAiText) { lastUserText = ''; renderCaption(); }
+    setStatus(wasThinking
+      ? (micActive ? 'ยกเลิกแล้วค่ะ • พูดต่อได้เลย' : 'ยกเลิกแล้วค่ะ')
+      : (micActive ? 'หยุดพูดแล้วค่ะ • พูดต่อได้เลย' : 'หยุดพูดแล้วค่ะ'));
     updateVisualStates();
   }
 
@@ -1142,10 +1739,11 @@
     speak(`สวัสดีค่ะ ${cfg.userName} อลิสพร้อมคุยแล้วนะคะ มีอะไรให้ช่วยบอกได้เลยค่ะ`);
   }
 
+  /* ============================== CONVERSATION ============================== */
   function buildCleanContext(newUserText) {
     const normalized = [];
     for (const m of shortContext) {
-      if (!m || !m.content) continue;
+      if (!m || !m.content || (m.role !== 'user' && m.role !== 'assistant')) continue;
       if (normalized.length === 0 && m.role !== 'user') continue;
       if (normalized.length > 0 && normalized[normalized.length - 1].role === m.role) {
         normalized[normalized.length - 1] = { role: m.role, content: m.content };
@@ -1155,161 +1753,287 @@
     }
     if (normalized.length > 0 && normalized[normalized.length - 1].role === 'user') normalized.pop();
     normalized.push({ role: 'user', content: newUserText });
-    return normalized.slice(-MAX_CONTEXT_MSGS);
+    let out = normalized.slice(-MAX_CONTEXT_MSGS);
+    while (out.length > 1 && out[0].role !== 'user') out = out.slice(1);
+    return out;
   }
 
   function commitTurn(userText, assistantText) {
     shortContext = buildCleanContext(userText);
     shortContext.push({ role: 'assistant', content: assistantText });
     if (shortContext.length > MAX_CONTEXT_MSGS) shortContext = shortContext.slice(-MAX_CONTEXT_MSGS);
+    while (shortContext.length > 1 && shortContext[0].role !== 'user') shortContext = shortContext.slice(1);
+    historyVersion += 1;
     saveLocalHistory();
     updateMemoryBadge();
   }
 
-
-
-  async function fetchWithTimeout(url, options) {
-    const controller = new AbortController();
-    activeFetchController = controller;
-    const timer = setTimeout(() => controller.abort(), API_TIMEOUT_MS);
-    try {
-      const res = await fetch(url, { ...options, signal: controller.signal });
-      clearTimeout(timer);
-      if (activeFetchController === controller) activeFetchController = null;
-      return { res };
-    } catch (e) {
-      clearTimeout(timer);
-      if (activeFetchController === controller) activeFetchController = null;
-      if (e && e.name === 'AbortError') return { aborted: true };
-      return { error: e?.message || 'เชื่อมต่อเซิร์ฟเวอร์ไม่สำเร็จ' };
-    }
+  function friendlyCloudError(status, d) {
+    if (status === 401) return 'App Secret Token ไม่ถูกต้อง (ตรวจสอบในหน้าตั้งค่า)';
+    if (status === 404) return 'ไม่พบ API บน Vercel (ตรวจสอบ Vercel URL หรือการ Deploy)';
+    if (status === 429) return (d && d.error) || 'ส่งคำขอถี่เกินไป กรุณารอสักครู่';
+    return (d && d.error) || `HTTP ${status}`;
   }
 
-  async function sendMsg(text) {
-    if (isThinking) return;
+  async function callCloudChat(text, context, o = {}) {
+    const base = getApiBase(o.apiBase);
+    const out = await fetchWithTimeout(`${base}/api/chat`, {
+      method: 'POST',
+      headers: getAuthHeaders({ 'Content-Type': 'application/json' }, o.appToken),
+      body: JSON.stringify({
+        deviceId: o.deviceId || cfg.deviceId,
+        message: text,
+        history: context,
+        userName: o.userName || cfg.userName,
+        model: o.model || cfg.model,
+        apiKey: o.apiKey !== undefined ? o.apiKey : cfg.apiKey,
+        saveToCloud: !!cfg.cloudSync && !o.testOnly,
+        testOnly: !!o.testOnly
+      })
+    });
+    if (out.aborted) return { ok: false, cancelled: true };
+    if (out.timedOut) return { ok: false, error: 'เซิร์ฟเวอร์ตอบช้าเกินไป (หมดเวลา)', retryDirect: true };
+    if (out.error) return { ok: false, error: 'เชื่อมต่อเซิร์ฟเวอร์ Vercel ไม่สำเร็จ', retryDirect: true };
+    const d = out.data || {};
+    if (out.res.ok && d.ok && d.text) {
+      return { ok: true, text: d.text, provider: d.provider, model: d.model, savedToCloud: !!d.savedToCloud, ms: d.ms };
+    }
+    // ถ้าผิดพลาดที่ตัวผู้ให้บริการ AI เอง (มี provider) การเชื่อมตรงด้วยคีย์เดิมก็ไม่ช่วย
+    return { ok: false, status: out.res.status, error: friendlyCloudError(out.res.status, d), retryDirect: !d.provider };
+  }
+
+  function extractCompatText(d) {
+    const c = d && d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content;
+    if (typeof c === 'string') return stripThinking(c);
+    if (Array.isArray(c)) return stripThinking(c.map(p => (typeof p === 'string' ? p : (p && p.text) || '')).join(''));
+    return '';
+  }
+
+  /* โหมด DIRECT: เรียก AI โดยตรงจากเครื่องด้วยคีย์ของผู้ใช้ (ใช้เมื่อไม่มีเซิร์ฟเวอร์ Vercel) */
+  async function callDirectChat(messages, o = {}) {
+    const key = String(o.apiKey !== undefined ? o.apiKey : cfg.apiKey).trim();
+    const prov = detectProvider(key);
+    const model = o.model || cfg.model;
+    const fam = modelFamily(model);
+    const sys = buildSystemPrompt(o.userName || cfg.userName);
+    const deadline = Date.now() + API_TIMEOUT_MS;
+    let last = { ok: false, error: 'ไม่พบ API Key สำหรับเชื่อมต่อโดยตรง' };
+    if (prov === 'none') return last;
+
+    if (prov === 'groq' || prov === 'openrouter') {
+      const endpoint = prov === 'groq' ? GROQ_ENDPOINT : OPENROUTER_ENDPOINT;
+      const models = prov === 'groq'
+        ? dedupe([fam === 'groq' ? model : 'openai/gpt-oss-120b', 'openai/gpt-oss-120b', 'openai/gpt-oss-20b'])
+        : dedupe([fam === 'openrouter' ? model : 'openrouter/free', 'openrouter/free']);
+      for (const m of models) {
+        const remaining = deadline - Date.now();
+        if (remaining < 2500) break;
+        const body = { model: m, messages: [{ role: 'system', content: sys }, ...messages], temperature: 0.7, max_tokens: 1024 };
+        if (prov === 'groq' && /gpt-oss/i.test(m)) body.reasoning_effort = 'low';
+        const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` };
+        if (prov === 'openrouter') headers['X-Title'] = 'Alis Voice AI';
+        const out = await fetchWithTimeout(endpoint, { method: 'POST', headers, body: JSON.stringify(body) }, Math.min(15000, remaining));
+        if (out.aborted) return { ok: false, cancelled: true };
+        if (out.timedOut) { last = { ok: false, error: 'AI ตอบช้าเกินไป (หมดเวลา)' }; continue; }
+        if (out.error) { last = { ok: false, error: `เชื่อมต่อ ${prov.toUpperCase()} โดยตรงไม่สำเร็จ` }; continue; }
+        const text = extractCompatText(out.data);
+        if (out.res.ok && text) return { ok: true, text, provider: prov, model: m, direct: true };
+        last = { ok: false, error: (out.data && out.data.error && out.data.error.message) || `HTTP ${out.res.status}` };
+        if (out.res.status === 401 || out.res.status === 403) { last.error = `API Key ไม่ถูกต้อง (${last.error})`; break; }
+      }
+      return last;
+    }
+
+    // Gemini
+    const models = dedupe([fam === 'gemini' ? model.replace(/^models\//, '') : 'gemini-flash-latest', 'gemini-flash-latest', 'gemini-2.5-flash']);
+    for (const m of models) {
+      const remaining = deadline - Date.now();
+      if (remaining < 2500) break;
+      const payload = {
+        system_instruction: { parts: [{ text: sys }] },
+        contents: messages.map(x => ({ role: x.role === 'assistant' ? 'model' : 'user', parts: [{ text: x.content }] })),
+        generationConfig: { temperature: 0.7, maxOutputTokens: 2048 }
+      };
+      const out = await fetchWithTimeout(
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`,
+        { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify(payload) },
+        Math.min(15000, remaining)
+      );
+      if (out.aborted) return { ok: false, cancelled: true };
+      if (out.timedOut) { last = { ok: false, error: 'AI ตอบช้าเกินไป (หมดเวลา)' }; continue; }
+      if (out.error) { last = { ok: false, error: 'เชื่อมต่อ GEMINI โดยตรงไม่สำเร็จ' }; continue; }
+      const d = out.data || {};
+      const parts = (d.candidates && d.candidates[0] && d.candidates[0].content && d.candidates[0].content.parts) || [];
+      const text = stripThinking(parts.filter(p => p && p.text && !p.thought).map(p => p.text).join(''));
+      if (out.res.ok && text) return { ok: true, text, provider: 'gemini', model: m, direct: true };
+      last = { ok: false, error: (d.error && d.error.message) || (d.promptFeedback && d.promptFeedback.blockReason ? `ถูกบล็อก (${d.promptFeedback.blockReason})` : `HTTP ${out.res.status}`) };
+      const st = out.res.status;
+      if (st === 401 || st === 403 || (st === 400 && /api[ _-]?key/i.test(last.error))) { last.error = `API Key ไม่ถูกต้อง (${last.error})`; break; }
+    }
+    return last;
+  }
+
+  async function sendMsg(rawText) {
+    const text = String(rawText || '').trim().slice(0, 4000);
+    if (!text || isThinking) return;
     stopSpeak();
 
-    if (!navigator.onLine) {
+    if (navigator.onLine === false) {
       isOnline = false;
       updateNetworkUI();
       updateVisualStates();
-      document.getElementById('liveStatusText').textContent = 'ไม่มีอินเทอร์เน็ต ไม่สามารถเชื่อมต่อ AI ได้';
+      setStatus('ไม่มีอินเทอร์เน็ต ไม่สามารถเชื่อมต่อ AI ได้');
       speak('ตอนนี้อุปกรณ์ไม่ได้เชื่อมต่ออินเทอร์เน็ตค่ะ');
       return;
     }
 
     const reqId = ++activeReqId;
     isThinking = true;
-    document.getElementById('liveStatusText').textContent = 'อลิสกำลังคิดคำตอบ...';
+    lastUserText = text;
+    lastAiText = '';
+    lastAiIsError = false;
+    renderCaption();
+    $('livePartial').textContent = '';
+    setStatus('อลิสกำลังคิดคำตอบ...');
     updateVisualStates();
 
     const requestContext = buildCleanContext(text);
-    let result = { ok: false, error: 'ไม่สามารถเชื่อมต่อได้' };
+    const hasUserKey = detectProvider(cfg.apiKey) !== 'none';
+    let result;
 
-    if (cfg.cloudSync && hasCloudEndpoint()) {
-      const out = await fetchWithTimeout(`${getApiBase()}/api/chat`, {
-        method: 'POST',
-        headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify({
-          deviceId: cfg.deviceId, message: text, history: requestContext,
-          userName: cfg.userName, model: cfg.model, apiKey: cfg.apiKey, saveToCloud: true
-        })
-      });
-      if (out.aborted) return;
-      if (out.error) result = { ok: false, error: out.error };
-      else {
-        const d = await out.res.json().catch(() => ({}));
-        if (d.ok && d.text) {
-          if (d.savedToCloud) { supabaseConnected = true; applyUI(); }
-          result = { ok: true, text: d.text };
-        } else {
-          result = { ok: false, error: d.error || `HTTP ${out.res.status}` };
-        }
+    if (hasCloudEndpoint()) {
+      result = await callCloudChat(text, requestContext);
+      if (reqId !== activeReqId) return;
+      if (!result.ok && !result.cancelled && result.retryDirect && hasUserKey) {
+        setStatus('เซิร์ฟเวอร์ไม่ตอบ กำลังเชื่อมต่อ AI โดยตรง...');
+        const direct = await callDirectChat(requestContext);
+        if (direct.ok || !direct.cancelled) result = direct.ok ? direct : { ...result, error: `${result.error} / ${direct.error}` };
       }
+    } else if (hasUserKey) {
+      result = await callDirectChat(requestContext);
     } else {
-      result = { ok: false, error: 'กรุณาใส่ Vercel URL ในหน้าตั้งค่าเพื่อเชื่อมต่อ Cloud' };
+      result = { ok: false, error: 'ยังไม่ได้ตั้งค่า Vercel URL หรือ API Key ในหน้าตั้งค่า' };
     }
 
-    if (reqId !== activeReqId) return;
+    if (reqId !== activeReqId || result.cancelled) return; // ผู้ใช้กดยกเลิก
     isThinking = false;
-    updateVisualStates();
 
     if (!result.ok) {
-      document.getElementById('liveStatusText').textContent = `เชื่อมต่อ AI ไม่สำเร็จ: ${result.error}`;
+      setStatus('เชื่อมต่อ AI ไม่สำเร็จ');
+      lastAiText = `⚠️ ${result.error}`;
+      lastAiIsError = true;
+      renderCaption();
+      if (!cfg.showCaption) showToast(`⚠️ ${result.error}`, 4500);
+      updateVisualStates();
       speak('ขอโทษนะคะ ตอนนี้อลิสเชื่อมต่อไม่ได้ชั่วคราวค่ะ');
       return;
     }
 
-    const cleanReply = sanitizeForSpeech(result.text);
-    commitTurn(text, cleanReply);
+    if (result.savedToCloud && !supabaseConnected) { supabaseConnected = true; applyStatus(); }
 
-    if (cfg.voiceOn) speak(cleanReply);
-    else {
-      document.getElementById('liveStatusText').textContent = micActive ? 'กำลังฟังคุณพูดอยู่ค่ะ...' : 'อลิสตอบเรียบร้อยแล้ว';
-      window.onNativeSpeakingState(false);
+    const reply = sanitizeForSpeech(result.text) || 'ขอโทษค่ะ อลิสไม่มีคำตอบสำหรับเรื่องนี้';
+    commitTurn(text, reply);
+    lastAiText = reply;
+    lastAiIsError = false;
+    renderCaption();
+    updateVisualStates();
+
+    if (cfg.voiceOn) {
+      setStatus('อลิสกำลังตอบ...');
+      speak(reply);
+    } else {
+      setStatus(micActive ? STATUS_LISTENING : 'อลิสตอบเรียบร้อยแล้ว');
     }
   }
 
   async function testApi() {
-    const out = document.getElementById('apiTestOut');
-    const btn = document.getElementById('btnTestApi');
-    if (!navigator.onLine) { out.textContent = '⚠️ ไม่มีการเชื่อมต่ออินเทอร์เน็ต'; return; }
+    const out = $('apiTestOut');
+    const btn = $('btnTestApi');
+    if (navigator.onLine === false) { out.textContent = '⚠️ ไม่มีการเชื่อมต่ออินเทอร์เน็ต'; return; }
+
+    const apiBase = normalizeBase($('cfgApiBase').value);
+    const appToken = $('cfgAppToken').value.trim();
+    const apiKey = $('cfgKey').value.trim();
+    const model = $('cfgModel').value;
+    const userName = $('cfgName').value.trim() || cfg.userName;
+    const deviceId = $('cfgDeviceId').value.trim() || cfg.deviceId;
+    const testMsg = [{ role: 'user', content: 'สวัสดี ตอบสั้นๆ 1 ประโยค' }];
+
+    if (apiBase && !isValidBase(apiBase)) { out.textContent = '⚠️ Vercel URL ต้องขึ้นต้นด้วย https://'; return; }
 
     btn.disabled = true;
-    out.textContent = '⏳ กำลังทดสอบเชื่อมต่อ Vercel API...';
+    const lines = [];
+    const t0 = Date.now();
     try {
-      const res = await fetch(`${getApiBase()}/api/chat`, {
-        method: 'POST',
-        headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify({
-          deviceId: document.getElementById('cfgDeviceId').value.trim() || cfg.deviceId,
-          message: 'สวัสดี ตอบสั้นๆ 1 ประโยค',
-          userName: document.getElementById('cfgName').value.trim() || cfg.userName,
-          model: document.getElementById('cfgModel').value,
-          apiKey: document.getElementById('cfgKey').value.trim(),
-          testOnly: true
-        })
-      }).then(r => r.json());
+      if (hasCloudEndpoint(apiBase)) {
+        const base = getApiBase(apiBase);
+        out.textContent = '⏳ กำลังตรวจสอบเซิร์ฟเวอร์ Vercel...';
+        const h = await fetchJson(`${base}/api/health`, { headers: getAuthHeaders({}, appToken) }, 10000);
+        if (h.status === 0) {
+          lines.push('❌ ติดต่อเซิร์ฟเวอร์ไม่ได้ (ตรวจสอบ Vercel URL, การ Deploy หรือ ALLOWED_ORIGIN)');
+        } else if (h.data && h.data.ok) {
+          const hd = h.data;
+          if (hd.tokenRequired && !hd.authorized) {
+            lines.push('❌ App Secret Token ไม่ถูกต้อง');
+          } else {
+            const provs = hd.providers ? Object.entries(hd.providers).filter(([, v]) => v).map(([k]) => k.toUpperCase()) : [];
+            lines.push(`✅ เซิร์ฟเวอร์ v${hd.version || '?'} • คีย์บนเซิร์ฟเวอร์: ${provs.length ? provs.join(', ') : 'ไม่มี'} • Supabase: ${hd.supabase ? 'พร้อม' : 'ยังไม่ตั้งค่า'}`);
+          }
+        }
 
-      if (res && res.ok) out.textContent = `✅ เชื่อมต่อ ${String(res.provider || 'AI').toUpperCase()} (${res.model}) สำเร็จ!`;
-      else out.textContent = '❌ ' + (res?.error || 'ไม่สามารถเชื่อมต่อได้');
+        if (!lines.some(l => l.startsWith('❌'))) {
+          out.textContent = lines.concat('⏳ กำลังทดสอบ AI...').join('\n');
+          const r = await callCloudChat(testMsg[0].content, testMsg, { apiBase, appToken, apiKey, model, userName, deviceId, testOnly: true });
+          if (r.ok) lines.push(`✅ AI ${String(r.provider || '').toUpperCase()} (${r.model}) ตอบใน ${((r.ms || (Date.now() - t0)) / 1000).toFixed(1)} วิ: "${r.text.slice(0, 60)}"`);
+          else if (!r.cancelled) lines.push('❌ ' + r.error);
+        }
+      } else if (detectProvider(apiKey) !== 'none') {
+        out.textContent = '⏳ ไม่มี Vercel URL — ทดสอบเชื่อมต่อ AI โดยตรง...';
+        const r = await callDirectChat(testMsg, { apiKey, model, userName });
+        if (r.ok) lines.push(`✅ เชื่อมต่อตรง ${String(r.provider).toUpperCase()} (${r.model}) สำเร็จใน ${((Date.now() - t0) / 1000).toFixed(1)} วิ`);
+        else if (!r.cancelled) lines.push('❌ ' + r.error);
+      } else {
+        lines.push('⚠️ กรุณาใส่ Vercel URL หรือ API Key อย่างใดอย่างหนึ่ง');
+      }
+      out.textContent = lines.join('\n');
     } catch (e) {
-      out.textContent = '❌ ไม่พบ Vercel API (ตรวจสอบ Vercel URL หรือการ Deploy)';
+      out.textContent = '❌ ทดสอบไม่สำเร็จ: ' + (e?.message || e);
     } finally {
       btn.disabled = false;
     }
   }
 
+  /* ============================== ORB ANIMATION ============================== */
   let orbCtx = null;
-  let orbSize = 264;
+  const orbSize = 264;
 
   function setupOrbCanvas() {
-    const cv = document.getElementById('orbCanvas');
+    const cv = $('orbCanvas');
     if (!cv) return;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    cv.width = orbSize * dpr;
-    cv.height = orbSize * dpr;
+    const cssSize = cv.getBoundingClientRect().width || orbSize;
+    const scale = (cssSize / orbSize) * dpr;
+    cv.width = Math.round(orbSize * scale);
+    cv.height = Math.round(orbSize * scale);
     orbCtx = cv.getContext('2d');
-    orbCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (orbCtx) orbCtx.setTransform(scale, 0, 0, scale, 0, 0);
   }
 
   function startOrbAnimation() {
     if (!orbCtx) setupOrbCanvas();
     if (!orbCtx) return;
+    if (orbRafId) cancelAnimationFrame(orbRafId);
     const cx = orbSize / 2, cy = orbSize / 2;
     let t = 0;
     let frameSkip = 0;
 
     function draw() {
       if (!pageVisible) { orbRafId = null; return; }
-      // Save CPU & battery in standby mode (~30fps), full 60fps when active
+      // ประหยัดแบตในโหมดพัก (~30fps) และเต็ม 60fps ตอนทำงาน
       const isActive = isSpeakingNow || isThinking || micActive;
       if (!isActive) {
         frameSkip = (frameSkip + 1) % 2;
-        if (frameSkip === 1) {
-          orbRafId = requestAnimationFrame(draw);
-          return;
-        }
+        if (frameSkip === 1) { orbRafId = requestAnimationFrame(draw); return; }
       }
       const ctx = orbCtx;
       ctx.clearRect(0, 0, orbSize, orbSize);

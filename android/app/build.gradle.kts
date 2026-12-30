@@ -11,10 +11,11 @@ android {
         applicationId = "com.alice.voiceai"
         minSdk = 24
         targetSdk = 34
-        versionCode = 33
-        versionName = "2.9.4"
-        val vercelUrl = (project.findProperty("VERCEL_APP_URL") as String?) ?: ""
-        buildConfigField("String", "VERCEL_APP_URL", "\"$vercelUrl\"")
+        versionCode = 34
+        versionName = "3.0.0"
+        val rawUrl = (project.findProperty("VERCEL_APP_URL") as String?)?.trim() ?: ""
+        val escapedUrl = rawUrl.replace("\\", "\\\\").replace("\"", "\\\"")
+        buildConfigField("String", "VERCEL_APP_URL", "\"$escapedUrl\"")
     }
 
     buildTypes {
