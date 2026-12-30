@@ -1,4 +1,4 @@
-name: Build ALICE Voice AI Android APK
+name: Build Alis Voice AI Android APK
 
 on:
   push:
@@ -13,19 +13,21 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Sync latest public/index.html into Android assets
-        run: cp public/index.html android/app/src/main/assets/index.html
+      - name: Sync latest public assets into Android
+        run: |
+          cp public/index.html android/app/src/main/assets/index.html
+          cp public/icon.png android/app/src/main/assets/icon.png
 
-      - name: Setup JDK 17
+      - name: Setup JDK 21
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
-          java-version: '17'
+          java-version: '21'
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.7'
+          gradle-version: '9.3.1'
 
       - name: Build Debug APK
         working-directory: android
@@ -34,11 +36,11 @@ jobs:
 
       - name: Rename APK
         run: |
-          cp android/app/build/outputs/apk/debug/app-debug.apk ALICE-Voice-AI-v2.6.apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk Alis-Voice-AI-v3.1.0.apk
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ALICE-Voice-AI-v2.6-APK
-          path: ALICE-Voice-AI-v2.6.apk
+          name: Alis-Voice-AI-v3.1.0-APK
+          path: Alis-Voice-AI-v3.1.0.apk
           retention-days: 30
