@@ -588,7 +588,15 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     private fun splitNaturalPhrases(text: String): List<String> {
         val maxLen = (TextToSpeech.getMaxSpeechInputLength() - 100).coerceIn(200, 3500)
-        val prepared = text.replace(Regex("([.!?。…])\\s+"), "$1\n")
+        // กรองเส้นคั่นขีดยาว (-----, ====, ____, ────) ชั้นสุดท้ายเพื่อไม่ให้ TTS อ่านคำว่า "ขีด"
+        val cleaned = text
+            .replace(Regex("[\\u2500-\\u257F]+"), " ")
+            .replace(Regex("[-–—―_=~•·]{2,}"), " ")
+            .replace(Regex("(?:^|\\s)[-–—―]+(?=\\s|$)"), " ")
+            .replace(Regex("\\.{2,}|…"), " ")
+            .trim()
+        if (cleaned.isEmpty()) return emptyList()
+        val prepared = cleaned.replace(Regex("([.!?。])\\s+"), "$1\n")
         val rawChunks = prepared.split(Regex("\\n+|\\s{2,}"))
             .map { it.trim() }
             .filter { it.isNotEmpty() }
@@ -623,7 +631,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 if (current.isNotEmpty()) result.add(current.toString().trim())
             }
         }
-        return if (result.isNotEmpty()) result else listOf(text.take(maxLen))
+        return if (result.isNotEmpty()) result else listOf(cleaned.take(maxLen))
     }
 
     private fun hasRecordAudioPermission(): Boolean {

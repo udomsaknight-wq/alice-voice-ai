@@ -22,8 +22,8 @@ const {
   setCorsHeaders, verifyAppToken, checkAppToken, readJsonBody, cleanDeviceId, clampNumber
 } = await import('../api/_supabase.js');
 const {
-  detectProvider, modelFamily, resolveKeyAndProvider, pickModels,
-  stripThinking, buildSystemPrompt, normalizeHistory, default: chatHandler
+  detectProvider, modelFamily, sanitizeModel, resolveKeyAndProvider, resolveProviderChain, pickModels,
+  stripThinking, cleanVoiceArtifacts, buildSystemPrompt, normalizeHistory, default: chatHandler
 } = await import('../api/chat.js');
 const { orderMessages, default: historyHandler } = await import('../api/history.js');
 const { default: healthHandler } = await import('../api/health.js');
@@ -81,19 +81,36 @@ test('resolveKeyAndProvider prefers client key, then matching env key', () => {
   }
 });
 
-test('pickModels respects smartMode (8/8 vs fast) and deduplicates fallback chain', () => {
-  const groqSmart = pickModels('groq', 'auto', 'smart');
+test('pickModels respects smartMode (8/8 vs fast), strips deprecated llama-3.3, and deduplicates fallback chain', () => {
+  assert.equal(sanitizeModel('llama-3.3-70b-versatile'), 'auto');
+  assert.equal(sanitizeModel('llama-3.1-8b-instant'), 'auto');
+
+  const groqSmart = pickModels('groq', 'llama-3.3-70b-versatile', 'smart');
   assert.equal(groqSmart[0], 'openai/gpt-oss-120b');
   assert.equal(new Set(groqSmart).size, groqSmart.length);
   assert.ok(groqSmart.includes('openai/gpt-oss-20b'));
+  assert.ok(groqSmart.includes('qwen/qwen3.8-27b'));
+  assert.ok(!groqSmart.includes('llama-3.3-70b-versatile'));
 
   const groqFast = pickModels('groq', 'auto', 'fast');
   assert.equal(groqFast[0], 'openai/gpt-oss-20b');
-  assert.ok(groqFast.includes('openai/gpt-oss-120b'));
+  assert.ok(groqFast.includes('qwen/qwen3.8-27b'));
 
   const gem = pickModels('gemini', 'models/gemini-2.5-flash', 'smart');
   assert.equal(gem[0], 'gemini-2.5-flash');
   assert.ok(!gem[0].startsWith('models/'));
+});
+
+test('cleanVoiceArtifacts removes dashes/separators (----, ====, ────) without breaking normal words', () => {
+  const input = 'ส่วนที่หนึ่ง\n--------------\nเนื้อหา --- ถัดไป ──── ใช้ Wi-Fi 3.5 และจบ====';
+  const out = cleanVoiceArtifacts(input);
+  assert.ok(!out.includes('--'));
+  assert.ok(!out.includes('==='));
+  assert.ok(!out.includes('──'));
+  assert.ok(out.includes('Wi-Fi'));
+  assert.ok(out.includes('3.5'));
+  assert.ok(out.includes('ส่วนที่หนึ่ง'));
+  assert.ok(out.includes('เนื้อหา'));
 });
 
 test('stripThinking removes <think> blocks cleanly', () => {
@@ -195,7 +212,7 @@ test('API handlers validate methods, OPTIONS, and missing inputs', async () => {
   await healthHandler({ method: 'GET', headers: {} }, rHealth);
   assert.equal(rHealth.result.statusCode, 200);
   assert.equal(rHealth.result.body.ok, true);
-  assert.equal(rHealth.result.body.version, '3.1.2');
+  assert.equal(rHealth.result.body.version, '3.2.0');
 
   const rEmpty = createMockRes();
   await chatHandler({ method: 'POST', headers: {}, body: { message: '   ' } }, rEmpty);
@@ -226,6 +243,11 @@ test('public/index.html inline script parses cleanly, matches android asset, and
   const pubHtml = fs.readFileSync(path.join(root, 'public', 'index.html'), 'utf8');
   const andHtml = fs.readFileSync(path.join(root, 'android', 'app', 'src', 'main', 'assets', 'index.html'), 'utf8');
   const kt = fs.readFileSync(path.join(root, 'android', 'app', 'src', 'main', 'java', 'com', 'alice', 'voiceai', 'MainActivity.kt'), 'utf8');
+
+  const pubIcon = fs.readFileSync(path.join(root, 'public', 'icon.png'));
+  const andIcon = fs.readFileSync(path.join(root, 'android', 'app', 'src', 'main', 'assets', 'icon.png'));
+  assert.ok(pubIcon.equals(andIcon), 'public/icon.png and android assets/icon.png must be identical');
+  assert.equal(pubIcon.subarray(0, 4).toString('hex'), '89504e47', 'icon.png must be valid PNG');
 
   assert.equal(pubHtml, andHtml, 'public/index.html and android assets/index.html must be identical');
 

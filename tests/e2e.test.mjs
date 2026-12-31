@@ -98,7 +98,10 @@ registerHooks({
   }
 });
 
-// Configure test env before importing handlers
+// Isolate env vars for deterministic testing
+delete process.env.GROQ_API_KEY;
+delete process.env.GEMINI_API_KEY;
+delete process.env.OPENROUTER_API_KEY;
 process.env.SUPABASE_URL = 'https://mock.supabase.co';
 process.env.SUPABASE_SERVICE_ROLE_KEY = 'mock-service-role-key';
 process.env.RATE_LIMIT_PER_MIN = '0';
@@ -174,7 +177,7 @@ test('E2E HTTP API: health, static files, Groq fallback, <think> strip, Gemini t
         return new Response(JSON.stringify({ error: { message: 'Overloaded' } }), { status: 503 });
       }
       return new Response(JSON.stringify({
-        choices: [{ message: { content: '<think>reasoning step</think>สวัสดีค่ะ อลิสพร้อมช่วยแล้วค่ะ' } }]
+        choices: [{ message: { content: '<think>reasoning step</think>สวัสดีค่ะ\n--------------\nอลิสพร้อมช่วยแล้วค่ะ' } }]
       }), { status: 200 });
     }
 
@@ -195,7 +198,7 @@ test('E2E HTTP API: health, static files, Groq fallback, <think> strip, Gemini t
     // 1. Static HTML & icon
     const htmlRes = await realFetch(`${baseUrl}/`);
     assert.equal(htmlRes.status, 200);
-    assert.ok((await htmlRes.text()).includes('Alis — Voice AI v3.1.2'));
+    assert.ok((await htmlRes.text()).includes('Alis — Voice AI v3.2.0'));
 
     const iconRes = await realFetch(`${baseUrl}/icon.png`);
     assert.equal(iconRes.status, 200);
@@ -203,7 +206,7 @@ test('E2E HTTP API: health, static files, Groq fallback, <think> strip, Gemini t
     // 2. Health endpoint
     const health = await realFetch(`${baseUrl}/api/health`).then(r => r.json());
     assert.equal(health.ok, true);
-    assert.equal(health.version, '3.1.2');
+    assert.equal(health.version, '3.2.0');
     assert.equal(health.supabase, true);
 
     // 3. Groq 120b -> 20b fallback + <think> stripping + long-term memory injection + DB save
@@ -222,10 +225,42 @@ test('E2E HTTP API: health, static files, Groq fallback, <think> strip, Gemini t
 
     assert.equal(chat1.ok, true);
     assert.equal(chat1.model, 'openai/gpt-oss-20b');
-    assert.equal(chat1.text, 'สวัสดีค่ะ อลิสพร้อมช่วยแล้วค่ะ');
+    assert.ok(!chat1.text.includes('---'), 'dashed separator line must be stripped');
+    assert.ok(chat1.text.includes('สวัสดีค่ะ'));
+    assert.ok(chat1.text.includes('อลิสพร้อมช่วยแล้วค่ะ'));
     assert.equal(chat1.savedToCloud, true);
     assert.equal(upstreamCalls.length, 2); // tried 120b then 20b
     assert.ok(upstreamCalls[0].body.messages[0].content.includes('ชอบกาแฟดำไม่หวาน'));
+
+    // 3b. Deprecated llama-3.3-70b-versatile auto-migrated & multi-provider failover Groq -> Gemini
+    const prevGem = process.env.GEMINI_API_KEY;
+    try {
+      process.env.GEMINI_API_KEY = 'AIzaSyBackupGeminiKey12345';
+      const oldFetch = globalThis.fetch;
+      globalThis.fetch = async (url, init) => {
+        if (String(url).includes('api.groq.com')) {
+          return new Response(JSON.stringify({ error: { message: 'Rate limit reached (TPM)' } }), { status: 429 });
+        }
+        return oldFetch(url, init);
+      };
+      const failoverRes = await realFetch(`${baseUrl}/api/chat`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          deviceId: 'dev-e2e-1',
+          message: 'ต่อเลยครับ',
+          model: 'llama-3.3-70b-versatile',
+          apiKey: 'gsk_valid_key_1234567890'
+        })
+      }).then(r => r.json());
+      globalThis.fetch = oldFetch;
+      assert.equal(failoverRes.ok, true);
+      assert.equal(failoverRes.provider, 'gemini');
+      assert.equal(failoverRes.text, 'ตอบจากเจมินี่ค่ะ');
+    } finally {
+      if (prevGem === undefined) delete process.env.GEMINI_API_KEY;
+      else process.env.GEMINI_API_KEY = prevGem;
+    }
 
     // 4. Auth 401 fast-fail (must NOT waste retries on other models!)
     upstreamCalls.length = 0;
@@ -254,7 +289,7 @@ test('E2E HTTP API: health, static files, Groq fallback, <think> strip, Gemini t
     // 6. History GET returns ordered messages & DELETE clears
     const hist = await realFetch(`${baseUrl}/api/history?deviceId=dev-e2e-1`).then(r => r.json());
     assert.equal(hist.ok, true);
-    assert.equal(hist.messages.length, 4);
+    assert.equal(hist.messages.length, 6);
     assert.equal(hist.messages[0].role, 'user');
     assert.equal(hist.messages[1].role, 'assistant');
 
@@ -286,7 +321,7 @@ test('E2E Frontend Runtime: executes public/index.html JS against live API + moc
     if (s.startsWith(baseUrl)) return realFetch(url, init);
     if (s.includes('api.groq.com')) {
       return new Response(JSON.stringify({
-        choices: [{ message: { content: 'สวัสดีค่ะคุณอุดมศักดิ์ วันนี้มีอะไรให้ช่วยคะ' } }]
+        choices: [{ message: { content: 'สวัสดีค่ะคุณอุดมศักดิ์\n--------------\nวันนี้มีอะไรให้ช่วยคะ' } }]
       }), { status: 200 });
     }
     return new Response('{}', { status: 404 });
@@ -426,10 +461,13 @@ test('E2E Frontend Runtime: executes public/index.html JS against live API + moc
     await new Promise(r => setTimeout(r, 120));
 
     assert.equal(elements.get('capUser').textContent, 'สวัสดีอลิส');
-    assert.equal(elements.get('capAi').textContent, 'สวัสดีค่ะคุณอุดมศักดิ์ วันนี้มีอะไรให้ช่วยคะ');
+    assert.ok(!elements.get('capAi').textContent.includes('---'));
+    assert.ok(elements.get('capAi').textContent.includes('สวัสดีค่ะคุณอุดมศักดิ์'));
+    assert.ok(elements.get('capAi').textContent.includes('วันนี้มีอะไรให้ช่วยคะ'));
     assert.equal(elements.get('stMem').textContent, '1/12');
     const lastSpeak = bridgeCalls.filter(c => c[0] === 'speak').at(-1);
-    assert.equal(lastSpeak[1], 'สวัสดีค่ะคุณอุดมศักดิ์ วันนี้มีอะไรให้ช่วยคะ');
+    assert.ok(!lastSpeak[1].includes('---'), 'spoken text must never contain dashed lines');
+    assert.ok(lastSpeak[1].includes('วันนี้มีอะไรให้ช่วยคะ'));
 
     // 5. Saving settings must NOT override device physical volume!
     await ctx.saveSettings();
