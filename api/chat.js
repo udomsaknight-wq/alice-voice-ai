@@ -125,9 +125,10 @@ export function stripThinking(text) {
     .trim();
 }
 
-/** ลบเส้นคั่นขีดยาว (-----, ====, ____, ────) ไม่ให้อลิสอ่านออกเสียงเป็น "ขีด ขีด ขีด" */
+/** ลบเส้นคั่นขีดยาว (-----, ====, ____, ────, |---|) ไม่ให้อลิสอ่านออกเสียงเป็น "ขีด ขีด ขีด" */
 export function cleanVoiceArtifacts(text) {
   return String(text || '')
+    .replace(/[*#_`~>•|\\]/g, ' ')
     .replace(/[\u2500-\u257F]+/g, ' ')
     .replace(/[-–—―_=~]{2,}/g, ' ')
     .replace(/(?:^|\s)[-–—―]+(?=\s|$)/gm, ' ')
@@ -356,8 +357,9 @@ export default async function handler(req, res) {
           ? await callGemini(entry.apiKey, m, sysPrompt, history, timeoutMs, smartMode)
           : await callCompat(entry.provider, entry.apiKey, m, [{ role: 'system', content: sysPrompt }, ...history], timeoutMs, smartMode);
 
-        // หากติด 413 / TPM limit ขณะประวัติยาว ให้ลองลดประวัติเหลือ 4 ข้อความล่าสุดทันที 1 ครั้ง
-        if (!r.ok && history.length > 4 && isTokenOrRateLimitError(r.status, r.error)) {
+        // หากติด 413 หรือ TPM/ขนาดคำขอเกิน ขณะประวัติยาว ให้ลองลดประวัติเหลือ 4 ข้อความล่าสุดทันที 1 ครั้ง
+        const isSizeLimit = r.status === 413 || /tokens|too large|context|length|tpm/i.test(String(r.error || ''));
+        if (!r.ok && history.length > 4 && isSizeLimit) {
           const compactRem = deadline - Date.now();
           if (compactRem >= MIN_CALL_TIME_MS) {
             const compactHist = normalizeHistory(history.slice(-4), cleanMsg, 2200);

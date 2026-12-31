@@ -101,12 +101,13 @@ test('pickModels respects smartMode (8/8 vs fast), strips deprecated llama-3.3, 
   assert.ok(!gem[0].startsWith('models/'));
 });
 
-test('cleanVoiceArtifacts removes dashes/separators (----, ====, ────) without breaking normal words', () => {
-  const input = 'ส่วนที่หนึ่ง\n--------------\nเนื้อหา --- ถัดไป ──── ใช้ Wi-Fi 3.5 และจบ====';
+test('cleanVoiceArtifacts removes dashes/separators (----, ====, ────, |---|) without breaking normal words', () => {
+  const input = 'ส่วนที่หนึ่ง\n--------------\n|---|---|\nเนื้อหา --- ถัดไป ──── ใช้ Wi-Fi 3.5 และจบ====';
   const out = cleanVoiceArtifacts(input);
   assert.ok(!out.includes('--'));
   assert.ok(!out.includes('==='));
   assert.ok(!out.includes('──'));
+  assert.ok(!out.includes('|'));
   assert.ok(out.includes('Wi-Fi'));
   assert.ok(out.includes('3.5'));
   assert.ok(out.includes('ส่วนที่หนึ่ง'));
@@ -273,7 +274,7 @@ test('public/index.html inline script parses cleanly, matches android asset, and
   assert.ok(kt.includes('volumeControlStream = AudioManager.STREAM_MUSIC'), 'MainActivity.kt must bind hardware volume rocker to STREAM_MUSIC');
   assert.ok(kt.includes('muteMicBeepStreams'), 'MainActivity.kt must suppress mic beep chimes during continuous listening');
   assert.ok(kt.includes('unmuteMicBeepStreams'), 'MainActivity.kt must always restore muted streams');
-  assert.ok(kt.includes('onKeyDown'), 'MainActivity.kt must handle physical volume buttons cleanly');
+  assert.ok(kt.includes('dispatchKeyEvent'), 'MainActivity.kt must intercept physical volume buttons before WebView');
   assert.ok(kt.includes('pendingSpeakWhenReady'), 'MainActivity.kt must queue speak calls while TTS is initializing');
   assert.ok(!kt.includes('didAutoRaiseVolume'), 'MainActivity.kt must NOT override user physical volume level');
 

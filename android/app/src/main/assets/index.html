@@ -1717,13 +1717,13 @@ ${depthRule}
       .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
       .replace(/\[([^\]]+)\]\((?:https?:\/\/)?[^)]*\)/g, '$1')
       .replace(/https?:\/\/\S+/g, '')
-      // ข้ามเส้นคั่น/ขีดยาวทุกแบบ (-----, ====, ____, ────, —) ไม่ให้อลิสอ่านว่า "ขีด ขีด ขีด"
+      // ตัดสัญลักษณ์ markdown/ตารางก่อน เพื่อให้ |---|---| กลายเป็นขีดติดกันแล้วถูกลบเกลี้ยง
+      .replace(/[*#_`~>•|\\]/g, ' ')
       .replace(/[\u2500-\u257F]+/g, ' ')
       .replace(/[-–—―_=~•·]{2,}/g, ' ')
-      .replace(/(?:^|\s)[-–—―•*+]+(?=\s|$)/gm, ' ')
-      .replace(/^\s*[-–—―•*+]+\s*/gm, '')
-      .replace(/\.{2,}|…/g, ' ')
-      .replace(/[*#_`~>•|\\]/g, '');
+      .replace(/(?:^|\s)[-–—―+]+(?=\s|$)/gm, ' ')
+      .replace(/^\s*[-–—―+]+\s*/gm, '')
+      .replace(/\.{2,}|…/g, ' ');
     if (emojiRegex) s = s.replace(emojiRegex, '');
     return s
       .replace(/[ \t\f\v\u00a0]+/g, ' ')
@@ -1776,9 +1776,9 @@ ${depthRule}
       || thVoices[0];
   }
 
-  function speak(text) {
+  function speak(text, force = false) {
     const clean = sanitizeForSpeech(text);
-    if (!cfg.voiceOn || !clean) return;
+    if ((!cfg.voiceOn && !force) || !clean) return;
     const phrases = splitNaturalPhrases(clean);
     if (!phrases.length) return;
     lastSpokenText = clean;
@@ -1892,7 +1892,7 @@ ${depthRule}
       cfg.volume = clampNum(parseInt($('cfgVolume').value, 10), 0, 100, cfg.volume);
     }
     const name = (currentView === 'settings' && $('cfgName').value.trim()) || cfg.userName;
-    speak(`สวัสดีค่ะ ${name} ตอนนี้เสียงของอลิสดังชัดเจนขึ้นแล้วนะคะ พร้อมคุยทุกเรื่องเลยค่ะ`);
+    speak(`สวัสดีค่ะ ${name} ตอนนี้เสียงของอลิสดังชัดเจนขึ้นแล้วนะคะ พร้อมคุยทุกเรื่องเลยค่ะ`, true);
     cfg.rate = prevRate; cfg.pitch = prevPitch; cfg.volume = prevVol;
   }
 

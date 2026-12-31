@@ -312,12 +312,14 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
     }
 
-    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
-        if (keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) {
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN &&
+            (event.keyCode == KeyEvent.KEYCODE_VOLUME_UP || event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN)
+        ) {
             lastUserVolumeKeyAt = System.currentTimeMillis()
             unmuteMediaStreamOnly()
         }
-        return super.onKeyDown(keyCode, event)
+        return super.dispatchKeyEvent(event)
     }
 
     private fun loadSavedAudioFlags() {
@@ -588,8 +590,9 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     private fun splitNaturalPhrases(text: String): List<String> {
         val maxLen = (TextToSpeech.getMaxSpeechInputLength() - 100).coerceIn(200, 3500)
-        // กรองเส้นคั่นขีดยาว (-----, ====, ____, ────) ชั้นสุดท้ายเพื่อไม่ให้ TTS อ่านคำว่า "ขีด"
+        // กรองเส้นคั่นขีดยาว (-----, ====, ____, ────, |---|) ชั้นสุดท้ายเพื่อไม่ให้ TTS อ่านคำว่า "ขีด"
         val cleaned = text
+            .replace(Regex("[*#_`~>•|\\\\]+"), " ")
             .replace(Regex("[\\u2500-\\u257F]+"), " ")
             .replace(Regex("[-–—―_=~•·]{2,}"), " ")
             .replace(Regex("(?:^|\\s)[-–—―]+(?=\\s|$)"), " ")
@@ -869,13 +872,25 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         val lastUid = "s${session}_${lastIdx}"
         activeLastUtteranceId = lastUid
 
+        var speakFailed = false
         phrases.forEachIndexed { idx, phrase ->
             val uid = "s${session}_${idx}"
             val queueMode = if (idx == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
-            tts?.speak(phrase, queueMode, ttsParams, uid)
-            if (idx < lastIdx) {
+            val rc = tts?.speak(phrase, queueMode, ttsParams, uid) ?: TextToSpeech.ERROR
+            if (rc == TextToSpeech.ERROR && idx == 0) speakFailed = true
+            if (!speakFailed && idx < lastIdx) {
                 tts?.playSilentUtterance(220L, TextToSpeech.QUEUE_ADD, "s${session}_p_${idx}")
             }
+        }
+
+        if (speakFailed) {
+            // หาก TTS engine หลุดการเชื่อมต่อหลังพักเครื่องนาน ให้รีสตาร์ท TTS อัตโนมัติและคืนไมค์ทันที
+            onTtsSequenceFinished()
+            try { tts?.shutdown() } catch (_: Exception) {}
+            ttsReady = false
+            ttsStatus = "initializing"
+            tts = TextToSpeech(this, this)
+            return
         }
 
         // Watchdog ป้องกันค้างสถานะ SPEAKING หากเครื่องไม่ยิง onDone
