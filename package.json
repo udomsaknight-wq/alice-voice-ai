@@ -1,9 +1,9 @@
 {
   "name": "alis-voice-ai",
-  "version": "4.0.1",
+  "version": "5.0.1",
   "private": true,
   "type": "module",
-  "description": "Alis Voice AI v4.0.1 — Rock-Solid Android Personal Assistant (Open Apps, Maps Navigation, GPS Weather, Calls, Lock-Screen Wake Word, Auto-Memory, Turbo AI Failover)",
+  "description": "Alis Voice AI v5.0.0 — Ultra-Fast Samsung S24 Ultra Personal Assistant (All-App Access, Nearby Maps Navigation, Image & File Vision, Topic/Code Export, 5.5s Turbo AI Failover)",
   "scripts": {
     "dev": "vercel dev",
     "deploy": "vercel --prod",

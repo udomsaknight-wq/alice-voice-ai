@@ -3,7 +3,8 @@ package com.alice.voiceai
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.ActivityManager
-import android.app.KeyguardManager
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -11,8 +12,6 @@ import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.media.audiofx.LoudnessEnhancer
-import android.net.ConnectivityManager
-import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.BatteryManager
 import android.os.Build
@@ -64,11 +63,11 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     @Volatile private var ttsReady = false
     @Volatile private var ttsStatus = "initializing"
     @Volatile private var isTtsSpeaking = false
+    @Volatile private var isAiThinking = false
     @Volatile private var echoGuardEnabled = true
     @Volatile private var voiceBoostEnabled = false
-    @Volatile private var wakeWordEnabled = false
-    @Volatile private var wakeServiceStarted = false
     @Volatile private var isRequestingRuntimePermission = false
+    @Volatile private var isOpeningFileChooser = false
 
     private var speechRecognizer: SpeechRecognizer? = null
     @Volatile private var continuousListening = false
@@ -82,18 +81,26 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private var speakSessionCounter = 0L
     private var activeLastUtteranceId: String? = null
     private var pendingSpeakWhenReady: Triple<String, Float, Float>? = null
-    private var pendingWakeCommand: String? = null
-    private var pageLoaded = false
 
-    // รองรับการอัปโหลดไฟล์ขนาดใหญ่ใน WebView (File Chooser สำหรับอนาคต)
+    // รองรับการแนบรูปภาพและไฟล์ขนาดใหญ่ใน WebView (Samsung Gallery / My Files / Google Drive)
     private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
     private val fileChooserLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
+        isOpeningFileChooser = false
         val cb = fileChooserCallback
         fileChooserCallback = null
         if (cb != null) {
-            val uris = WebChromeClient.FileChooserParams.parseResult(result.resultCode, result.data)
+            val data = result.data
+            var uris = WebChromeClient.FileChooserParams.parseResult(result.resultCode, data)
+            if (uris == null && result.resultCode == RESULT_OK && data != null) {
+                val clip = data.clipData
+                if (clip != null && clip.itemCount > 0) {
+                    uris = Array(clip.itemCount) { i -> clip.getItemAt(i).uri }
+                } else if (data.data != null) {
+                    uris = arrayOf(data.data!!)
+                }
+            }
             cb.onReceiveValue(uris)
         }
     }
@@ -111,7 +118,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private var ttsPendingStartRunnable: Runnable? = null
     private var ttsWatchdogRunnable: Runnable? = null
     private var micReadyWatchdogRunnable: Runnable? = null
-    private var pageLoadWatchdogRunnable: Runnable? = null
+    private var beepUnmuteRunnable: Runnable? = null
     private val prefs by lazy { getSharedPreferences("alis_native_prefs", Context.MODE_PRIVATE) }
 
     private val vercelUrl: String by lazy { BuildConfig.VERCEL_APP_URL.trim().trimEnd('/') }
@@ -121,17 +128,16 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         private const val REQ_AUDIO_PERM = 1001
         private const val REQ_LOCATION_PERM = 1002
         private const val REQ_CONTACTS_PERM = 1003
-        private const val REQ_WAKE_PERM = 1004
         private const val REQ_ASSISTANT_PERMS = 1005
 
         private const val LOCAL_ASSET_ORIGIN = "https://appassets.androidplatform.net"
         private const val LOCAL_ASSET_URL = "$LOCAL_ASSET_ORIGIN/assets/index.html"
-        private const val ECHO_RESUME_DELAY_MS = 520L
-        private const val MIC_RELEASE_SETTLE_MS = 180L
+        private const val ECHO_RESUME_DELAY_MS = 480L
+        private const val MIC_RELEASE_SETTLE_MS = 150L
         private const val MIC_READY_WATCHDOG_MS = 6000L
-        private const val PAGE_LOAD_WATCHDOG_MS = 6000L
-        private const val LOUDNESS_BOOST_MB = 500 // +5 dB ชัดขึ้นโดยยังคงสัดส่วนตามปุ่มเพิ่ม-ลดเสียงเครื่อง
-        private const val MAX_SILENT_TIMEOUTS = 12 // เงียบต่อเนื่อง ~2 นาที พักไมค์อัตโนมัติประหยัดแบต
+        private const val BEEP_MUTE_WINDOW_MS = 450L // ปิดเสียงติ๊งเฉพาะช่วง 450ms ตอนเริ่มฟังแล้วคืนเสียงทันที ป้องกันเครื่องเสียงค้างเงียบ
+        private const val LOUDNESS_BOOST_MB = 500
+        private const val MAX_SILENT_TIMEOUTS = 12
     }
 
     private fun extractOrigin(url: String): String {
@@ -153,37 +159,6 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         if (origin == LOCAL_ASSET_ORIGIN) return true
         if (vercelOrigin.isNotEmpty() && origin == vercelOrigin) return true
         return false
-    }
-
-    private fun isNetworkAvailable(): Boolean {
-        val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-        val net = cm.activeNetwork ?: return false
-        val caps = cm.getNetworkCapabilities(net) ?: return false
-        return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-    }
-
-    private fun configureLockScreenDisplay() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
-            setShowWhenLocked(true)
-            setTurnScreenOn(true)
-        } else {
-            @Suppress("DEPRECATION")
-            window.addFlags(
-                WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
-                    WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
-            )
-        }
-    }
-
-    private fun requestDismissLockScreenIfNeeded() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            try {
-                val km = getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
-                if (km.isKeyguardLocked) {
-                    km.requestDismissKeyguard(this, null)
-                }
-            } catch (_: Exception) {}
-        }
     }
 
     private fun updateKeepScreenOn() {
@@ -211,14 +186,10 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             if (!userAdjustingVolume && AudioManager.STREAM_MUSIC !in mutedByUsStreams) {
                 lastKnownMediaVolumePct = readRawMediaVolumePercent()
             }
+            // ไม่ยุ่งกับ STREAM_NOTIFICATION เพื่อป้องกัน conflict กับโหมดสั่น/DND บน Samsung One UI
             val streams = mutableListOf<Int>()
             if (!userAdjustingVolume) streams.add(AudioManager.STREAM_MUSIC)
             streams.add(AudioManager.STREAM_SYSTEM)
-            try {
-                if (am.ringerMode == AudioManager.RINGER_MODE_NORMAL) {
-                    streams.add(AudioManager.STREAM_NOTIFICATION)
-                }
-            } catch (_: Exception) {}
 
             for (stream in streams) {
                 if (stream in mutedByUsStreams) continue
@@ -230,6 +201,11 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 } catch (_: Exception) {}
             }
         }
+        // คืนเสียงอัตโนมัติหลัง 450ms ทันทีที่พ้นเสียงติ๊ง (ป้องกันเครื่องค้างเงียบหากปัดปิดแอป)
+        beepUnmuteRunnable?.let { mainHandler.removeCallbacks(it) }
+        val r = Runnable { unmuteMicBeepStreams() }
+        beepUnmuteRunnable = r
+        mainHandler.postDelayed(r, BEEP_MUTE_WINDOW_MS)
     }
 
     private fun unmuteMediaStreamOnly() {
@@ -245,6 +221,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     }
 
     private fun unmuteMicBeepStreams() {
+        beepUnmuteRunnable?.let { mainHandler.removeCallbacks(it) }
+        beepUnmuteRunnable = null
         val am = audioManager ?: return
         synchronized(audioLock) {
             if (mutedByUsStreams.isEmpty()) return
@@ -373,58 +351,17 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     }
 
     private fun loadSavedFlags() {
-        wakeWordEnabled = prefs.getBoolean("wake_word_enabled", false)
         try {
             val raw = prefs.getString("cfg_json", null) ?: return
             val obj = JSONObject(raw)
             echoGuardEnabled = obj.optBoolean("echoGuard", true)
             voiceBoostEnabled = obj.optBoolean("voiceBoost", false)
-            if (obj.has("wakeWord")) {
-                wakeWordEnabled = obj.optBoolean("wakeWord", wakeWordEnabled)
-            }
-        } catch (_: Exception) {}
-    }
-
-    /** เริ่ม Foreground Service ขณะ MainActivity อยู่เบื้องหน้าเท่านั้น (ปลอดภัย 100% บน Android 14/15) */
-    private fun ensureWakeServiceStartedInForeground(mainForeground: Boolean) {
-        if (!hasRecordAudioPermission()) return
-        try {
-            val i = Intent(this, WakeWordService::class.java).apply {
-                action = WakeWordService.ACTION_START
-                putExtra("main_foreground", mainForeground)
-            }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                startForegroundService(i)
-            } else {
-                startService(i)
-            }
-            wakeServiceStarted = true
-        } catch (_: Exception) {
-            wakeServiceStarted = false
-        }
-    }
-
-    /** ส่งสถานะ Foreground/Background ให้ Service ที่รันอยู่แล้ว โดยไม่เรียก startForegroundService ซ้ำตอนออกแอป */
-    private fun notifyWakeServiceState(action: String) {
-        try {
-            val i = Intent(this, WakeWordService::class.java).apply { this.action = action }
-            if (action == WakeWordService.ACTION_STOP) {
-                stopService(i)
-                wakeServiceStarted = false
-            } else if (wakeServiceStarted) {
-                startService(i)
-            }
         } catch (_: Exception) {}
     }
 
     private fun requestPermissionsSafely(perms: Array<String>, reqCode: Int) {
         isRequestingRuntimePermission = true
         ActivityCompat.requestPermissions(this, perms, reqCode)
-    }
-
-    private fun cancelPageLoadWatchdog() {
-        pageLoadWatchdogRunnable?.let { mainHandler.removeCallbacks(it) }
-        pageLoadWatchdogRunnable = null
     }
 
     private fun releaseMicAndAudioBeforeExternalApp() {
@@ -436,10 +373,10 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        configureLockScreenDisplay()
         volumeControlStream = AudioManager.STREAM_MUSIC
         audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
         deviceController = DeviceController(this)
+        deviceController.warmCachesAsync()
         loadSavedFlags()
         tts = TextToSpeech(this, this)
 
@@ -454,7 +391,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             settings.mediaPlaybackRequiresUserGesture = false
             settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
             settings.allowFileAccess = false
-            settings.allowContentAccess = false
+            // อนุญาต content:// URI ที่ผู้ใช้เลือกผ่าน File Chooser เพื่อให้แนบรูปและไฟล์ขนาดใหญ่จาก Samsung Gallery / My Files ได้ลื่น
+            settings.allowContentAccess = true
             settings.builtInZoomControls = false
             settings.displayZoomControls = false
             settings.cacheMode = WebSettings.LOAD_DEFAULT
@@ -477,18 +415,11 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
                 override fun onPageFinished(view: WebView?, url: String?) {
                     super.onPageFinished(view, url)
-                    cancelPageLoadWatchdog()
-                    pageLoaded = true
-                    pendingWakeCommand?.let { cmd ->
-                        pendingWakeCommand = null
-                        mainHandler.postDelayed({ dispatchWakeToJs(cmd) }, 250L)
-                    }
                 }
 
                 override fun onReceivedError(view: WebView?, request: WebResourceRequest?, error: WebResourceError?) {
                     super.onReceivedError(view, request, error)
                     if (request?.isForMainFrame == true && !loadedLocalFallback) {
-                        cancelPageLoadWatchdog()
                         loadedLocalFallback = true
                         view?.loadUrl(LOCAL_ASSET_URL)
                     }
@@ -498,7 +429,6 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                     super.onReceivedHttpError(view, request, errorResponse)
                     val code = errorResponse?.statusCode ?: 0
                     if (request?.isForMainFrame == true && code >= 400 && !loadedLocalFallback) {
-                        cancelPageLoadWatchdog()
                         loadedLocalFallback = true
                         view?.loadUrl(LOCAL_ASSET_URL)
                     }
@@ -529,15 +459,34 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                     fileChooserCallback?.onReceiveValue(null)
                     fileChooserCallback = filePathCallback
                     return try {
-                        val chooserIntent = fileChooserParams?.createIntent() ?: Intent(Intent.ACTION_GET_CONTENT).apply {
+                        val acceptTypes = fileChooserParams?.acceptTypes?.filter { it.isNotBlank() }.orEmpty()
+                        val chooserIntent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                             addCategory(Intent.CATEGORY_OPENABLE)
-                            type = "*/*"
+                            type = if (acceptTypes.size == 1 && acceptTypes[0].contains("/")) acceptTypes[0] else "*/*"
+                            if (acceptTypes.size > 1) {
+                                putExtra(Intent.EXTRA_MIME_TYPES, acceptTypes.toTypedArray())
+                            }
+                            if (fileChooserParams?.mode == FileChooserParams.MODE_OPEN_MULTIPLE) {
+                                putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+                            }
                         }
+                        isOpeningFileChooser = true
                         fileChooserLauncher.launch(chooserIntent)
                         true
                     } catch (_: Exception) {
-                        fileChooserCallback = null
-                        false
+                        try {
+                            val fallback = fileChooserParams?.createIntent() ?: Intent(Intent.ACTION_GET_CONTENT).apply {
+                                addCategory(Intent.CATEGORY_OPENABLE)
+                                type = "*/*"
+                            }
+                            isOpeningFileChooser = true
+                            fileChooserLauncher.launch(fallback)
+                            true
+                        } catch (_: Exception) {
+                            isOpeningFileChooser = false
+                            fileChooserCallback = null
+                            false
+                        }
                     }
                 }
             }
@@ -567,25 +516,10 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             }
         } catch (_: Exception) {}
 
-        if (vercelUrl.startsWith("https://") && isNetworkAvailable()) {
-            loadedLocalFallback = false
-            webView.loadUrl(vercelUrl)
-            // ถ้าเน็ตช้าหรือเซิร์ฟเวอร์ค้างเกิน 6 วิ สลับมาใช้หน้า UI ในเครื่องทันที (ไม่ค้างจอดำ)
-            val loadWatchdog = Runnable {
-                if (!pageLoaded && !loadedLocalFallback && !isDestroyed && !isFinishing) {
-                    loadedLocalFallback = true
-                    try {
-                        webView.stopLoading()
-                        webView.loadUrl(LOCAL_ASSET_URL)
-                    } catch (_: Exception) {}
-                }
-            }
-            pageLoadWatchdogRunnable = loadWatchdog
-            mainHandler.postDelayed(loadWatchdog, PAGE_LOAD_WATCHDOG_MS)
-        } else {
-            loadedLocalFallback = true
-            webView.loadUrl(LOCAL_ASSET_URL)
-        }
+        // โหลด UI จาก Local Assets ใน APK ทันที (<15ms ไม่ค้างจอดำเมื่อเน็ตช้า และตรงรุ่นกับ Native Bridge 100%)
+        // ส่วนการเรียก AI, สภาพอากาศ และ Supabase จะเชื่อมต่อกับ vercelUrl ผ่าน getDefaultApiBase() อัตโนมัติ
+        loadedLocalFallback = true
+        webView.loadUrl(LOCAL_ASSET_URL)
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -596,49 +530,15 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 }
             }
         })
-
-        handleWakeIntent(intent)
-    }
-
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        setIntent(intent)
-        handleWakeIntent(intent)
-    }
-
-    private fun handleWakeIntent(intent: Intent?) {
-        if (intent?.getBooleanExtra(WakeWordService.EXTRA_WAKE_TRIGGERED, false) != true) return
-        intent.removeExtra(WakeWordService.EXTRA_WAKE_TRIGGERED)
-        val cmd = intent.getStringExtra(WakeWordService.EXTRA_WAKE_COMMAND).orEmpty()
-        intent.removeExtra(WakeWordService.EXTRA_WAKE_COMMAND)
-
-        if (pageLoaded) {
-            mainHandler.postDelayed({ dispatchWakeToJs(cmd) }, 220L)
-        } else {
-            pendingWakeCommand = cmd
-        }
-    }
-
-    private fun dispatchWakeToJs(trailingCommand: String) {
-        notifyJs("window.onNativeWakeTriggered && window.onNativeWakeTriggered(${JSONObject.quote(trailingCommand)})")
     }
 
     override fun onResume() {
         super.onResume()
         isAppInForeground = true
+        if (fileChooserCallback == null) isOpeningFileChooser = false
         if (::webView.isInitialized) webView.onResume()
-        // อุ่น Cache พิกัด GPS ใน Background Thread เพื่อไม่ให้หน่วงตอนคุย
         deviceController.refreshLocationAsync()
-        // เริ่ม/พัก WakeWordService ขณะอยู่เบื้องหน้า (ไม่แย่งไมโครโฟนกับ MainActivity)
-        if (wakeWordEnabled && hasRecordAudioPermission()) {
-            if (!wakeServiceStarted) {
-                ensureWakeServiceStartedInForeground(mainForeground = true)
-            } else {
-                notifyWakeServiceState(WakeWordService.ACTION_MAIN_RESUMED)
-            }
-        }
-        // หากเพิ่งกลับมาจากหน้าต่างขอสิทธิ์ (Permission Dialog) ให้กลับมาฟังต่ออัตโนมัติ
-        if (continuousListening && !isTtsSpeaking && !isRequestingRuntimePermission && hasRecordAudioPermission()) {
+        if (continuousListening && !isTtsSpeaking && !isAiThinking && !isRequestingRuntimePermission && !isOpeningFileChooser && hasRecordAudioPermission()) {
             scheduleMicRestart(250L)
         }
     }
@@ -647,8 +547,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         super.onPause()
         isAppInForeground = false
         if (::webView.isInitialized) webView.onPause()
-        if (isRequestingRuntimePermission) {
-            // ระหว่างหน้าต่างขอสิทธิ์แสดงอยู่ พักไมค์ชั่วคราวแต่ไม่ยกเลิกโหมดฟังต่อเนื่อง
+        if (isRequestingRuntimePermission || isOpeningFileChooser) {
             pauseMicInternal()
             unmuteMicBeepStreams()
             return
@@ -660,10 +559,6 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         stopSpeakingInternal(resumeMic = false)
         unmuteMicBeepStreams()
         updateKeepScreenOn()
-        // ส่งสถานะให้ WakeWordService ที่รันอยู่แล้วรับไม้ต่อเมื่อหน้าจอดับ/ล็อค (ไม่เรียก startForegroundService ใน onPause)
-        if (wakeWordEnabled && wakeServiceStarted) {
-            notifyWakeServiceState(WakeWordService.ACTION_MAIN_PAUSED)
-        }
     }
 
     override fun onInit(status: Int) {
@@ -875,20 +770,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             REQ_CONTACTS_PERM -> {
                 notifyJs("window.onNativePermissionResult && window.onNativePermissionResult('contacts', $granted)")
             }
-            REQ_WAKE_PERM -> {
-                if (hasRecordAudioPermission()) {
-                    wakeWordEnabled = true
-                    prefs.edit().putBoolean("wake_word_enabled", true).apply()
-                    ensureWakeServiceStartedInForeground(mainForeground = true)
-                    notifyJs("window.onNativePermissionResult && window.onNativePermissionResult('wake', true)")
-                } else {
-                    wakeWordEnabled = false
-                    prefs.edit().putBoolean("wake_word_enabled", false).apply()
-                    notifyJs("window.onNativePermissionResult && window.onNativePermissionResult('wake', false)")
-                }
-            }
             REQ_ASSISTANT_PERMS -> {
-                deviceController.refreshLocationAsync()
+                deviceController.warmCachesAsync()
                 notifyJs("window.onNativePermissionResult && window.onNativePermissionResult('assistant', true)")
             }
         }
@@ -910,7 +793,6 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         cancelMicWatchdog()
         micHandler.removeCallbacksAndMessages(null)
         isMicActivelyListening = false
-        // เรียก cancel() อย่างเดียว (ไม่เรียก stopListening() ก่อน) เพื่อป้องกัน Ghost Callback / ERROR_CLIENT
         try {
             speechRecognizer?.cancel()
         } catch (_: Exception) {}
@@ -920,7 +802,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private fun scheduleMicRestart(delayMs: Long) {
         micHandler.removeCallbacksAndMessages(null)
         micHandler.postDelayed({
-            if (continuousListening && isAppInForeground && !(echoGuardEnabled && isTtsSpeaking)) {
+            if (continuousListening && isAppInForeground && !isAiThinking && !(echoGuardEnabled && isTtsSpeaking)) {
                 startListeningInternal()
             }
         }, delayMs)
@@ -928,7 +810,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     private fun startListeningInternal() {
         mainHandler.post {
-            if (!continuousListening || !isAppInForeground) return@post
+            if (!continuousListening || !isAppInForeground || isAiThinking) return@post
             if (echoGuardEnabled && isTtsSpeaking) return@post
             if (!SpeechRecognizer.isRecognitionAvailable(this)) {
                 continuousListening = false
@@ -937,109 +819,122 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 return@post
             }
             if (speechRecognizer == null) {
-                speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this).apply {
-                    setRecognitionListener(object : RecognitionListener {
-                        override fun onReadyForSpeech(params: Bundle?) {
-                            cancelMicWatchdog()
-                            isMicActivelyListening = true
-                            consecutiveMicErrors = 0
-                            clientBusyErrors = 0
-                        }
-                        override fun onBeginningOfSpeech() {}
-                        override fun onRmsChanged(rmsdB: Float) {
-                            val norm = ((rmsdB + 2f) / 12f).coerceIn(0f, 1f)
-                            notifyJs("window.onNativeMicLevel && window.onNativeMicLevel($norm)")
-                        }
-                        override fun onBufferReceived(buffer: ByteArray?) {}
-                        override fun onEndOfSpeech() {
-                            isMicActivelyListening = false
-                            notifyJs("window.onNativeMicLevel && window.onNativeMicLevel(0)")
-                        }
-                        override fun onError(error: Int) {
-                            cancelMicWatchdog()
-                            isMicActivelyListening = false
-                            notifyJs("window.onNativeMicLevel && window.onNativeMicLevel(0)")
-                            if (!continuousListening || !isAppInForeground) return
-                            if (echoGuardEnabled && isTtsSpeaking) return
+                speechRecognizer = try {
+                    SpeechRecognizer.createSpeechRecognizer(this).apply {
+                        setRecognitionListener(object : RecognitionListener {
+                            override fun onReadyForSpeech(params: Bundle?) {
+                                cancelMicWatchdog()
+                                unmuteMicBeepStreams()
+                                isMicActivelyListening = true
+                                consecutiveMicErrors = 0
+                                clientBusyErrors = 0
+                            }
+                            override fun onBeginningOfSpeech() {}
+                            override fun onRmsChanged(rmsdB: Float) {
+                                val norm = ((rmsdB + 2f) / 12f).coerceIn(0f, 1f)
+                                notifyJs("window.onNativeMicLevel && window.onNativeMicLevel($norm)")
+                            }
+                            override fun onBufferReceived(buffer: ByteArray?) {}
+                            override fun onEndOfSpeech() {
+                                isMicActivelyListening = false
+                                notifyJs("window.onNativeMicLevel && window.onNativeMicLevel(0)")
+                            }
+                            override fun onError(error: Int) {
+                                cancelMicWatchdog()
+                                unmuteMicBeepStreams()
+                                isMicActivelyListening = false
+                                notifyJs("window.onNativeMicLevel && window.onNativeMicLevel(0)")
+                                if (!continuousListening || !isAppInForeground || isAiThinking) return
+                                if (echoGuardEnabled && isTtsSpeaking) return
 
-                            when (error) {
-                                SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> {
-                                    stopListeningInternal()
-                                    notifyJs("window.onNativeMicSessionEnded && window.onNativeMicSessionEnded('permission')")
-                                    return
-                                }
-                                SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED,
-                                SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> {
-                                    stopListeningInternal()
-                                    notifyJs("window.onNativeMicSessionEnded && window.onNativeMicSessionEnded('language')")
-                                    return
-                                }
-                                SpeechRecognizer.ERROR_NO_MATCH,
-                                SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> {
-                                    consecutiveSilentTimeouts += 1
-                                    if (consecutiveSilentTimeouts >= MAX_SILENT_TIMEOUTS) {
+                                when (error) {
+                                    SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> {
                                         stopListeningInternal()
-                                        notifyJs("window.onNativeMicSessionEnded && window.onNativeMicSessionEnded('idle')")
+                                        notifyJs("window.onNativeMicSessionEnded && window.onNativeMicSessionEnded('permission')")
                                         return
                                     }
-                                    val delay = if (consecutiveSilentTimeouts <= 3) 350L else 850L
-                                    scheduleMicRestart(delay)
-                                    return
-                                }
-                                SpeechRecognizer.ERROR_RECOGNIZER_BUSY,
-                                SpeechRecognizer.ERROR_CLIENT -> {
-                                    clientBusyErrors += 1
-                                    if (clientBusyErrors >= 2) {
-                                        clientBusyErrors = 0
-                                        destroySpeechRecognizer()
-                                        scheduleMicRestart(500L)
-                                    } else {
-                                        try { speechRecognizer?.cancel() } catch (_: Exception) {}
-                                        scheduleMicRestart(750L)
+                                    SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED,
+                                    SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> {
+                                        stopListeningInternal()
+                                        notifyJs("window.onNativeMicSessionEnded && window.onNativeMicSessionEnded('language')")
+                                        return
                                     }
+                                    SpeechRecognizer.ERROR_NO_MATCH,
+                                    SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> {
+                                        consecutiveSilentTimeouts += 1
+                                        if (consecutiveSilentTimeouts >= MAX_SILENT_TIMEOUTS) {
+                                            stopListeningInternal()
+                                            notifyJs("window.onNativeMicSessionEnded && window.onNativeMicSessionEnded('idle')")
+                                            return
+                                        }
+                                        val delay = if (consecutiveSilentTimeouts <= 3) 320L else 800L
+                                        scheduleMicRestart(delay)
+                                        return
+                                    }
+                                    SpeechRecognizer.ERROR_RECOGNIZER_BUSY,
+                                    SpeechRecognizer.ERROR_CLIENT -> {
+                                        clientBusyErrors += 1
+                                        if (clientBusyErrors >= 2) {
+                                            clientBusyErrors = 0
+                                            destroySpeechRecognizer()
+                                            scheduleMicRestart(450L)
+                                        } else {
+                                            try { speechRecognizer?.cancel() } catch (_: Exception) {}
+                                            scheduleMicRestart(650L)
+                                        }
+                                        return
+                                    }
+                                }
+
+                                consecutiveMicErrors += 1
+                                if (error == SpeechRecognizer.ERROR_AUDIO && consecutiveMicErrors >= 3) {
+                                    stopListeningInternal()
+                                    notifyJs("window.onNativeMicSessionEnded && window.onNativeMicSessionEnded('audio')")
                                     return
                                 }
+                                if (consecutiveMicErrors >= 6) {
+                                    stopListeningInternal()
+                                    notifyJs("window.onNativeMicSessionEnded && window.onNativeMicSessionEnded('error')")
+                                    return
+                                }
+                                val delayMs = if (consecutiveMicErrors >= 3) 1300L else 500L
+                                scheduleMicRestart(delayMs)
                             }
-
-                            consecutiveMicErrors += 1
-                            if (error == SpeechRecognizer.ERROR_AUDIO && consecutiveMicErrors >= 3) {
-                                stopListeningInternal()
-                                notifyJs("window.onNativeMicSessionEnded && window.onNativeMicSessionEnded('audio')")
-                                return
-                            }
-                            if (consecutiveMicErrors >= 6) {
-                                stopListeningInternal()
-                                notifyJs("window.onNativeMicSessionEnded && window.onNativeMicSessionEnded('error')")
-                                return
-                            }
-                            val delayMs = if (consecutiveMicErrors >= 3) 1400L else 550L
-                            scheduleMicRestart(delayMs)
-                        }
-                        override fun onResults(results: Bundle?) {
-                            cancelMicWatchdog()
-                            isMicActivelyListening = false
-                            consecutiveMicErrors = 0
-                            consecutiveSilentTimeouts = 0
-                            clientBusyErrors = 0
-                            notifyJs("window.onNativeMicLevel && window.onNativeMicLevel(0)")
-                            val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.trim().orEmpty()
-                            if (text.isNotEmpty()) {
-                                notifyJs("window.onNativeFinalSpeech && window.onNativeFinalSpeech(${JSONObject.quote(text)})")
-                            }
-                            if (continuousListening && isAppInForeground && !(echoGuardEnabled && isTtsSpeaking)) {
-                                scheduleMicRestart(if (text.isNotEmpty()) 1200L else 240L)
-                            }
-                        }
-                        override fun onPartialResults(partialResults: Bundle?) {
-                            cancelMicWatchdog()
-                            val text = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.trim().orEmpty()
-                            if (text.isNotEmpty()) {
+                            override fun onResults(results: Bundle?) {
+                                cancelMicWatchdog()
+                                unmuteMicBeepStreams()
+                                isMicActivelyListening = false
+                                consecutiveMicErrors = 0
                                 consecutiveSilentTimeouts = 0
-                                notifyJs("window.onNativePartialSpeech && window.onNativePartialSpeech(${JSONObject.quote(text)})")
+                                clientBusyErrors = 0
+                                notifyJs("window.onNativeMicLevel && window.onNativeMicLevel(0)")
+                                val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.trim().orEmpty()
+                                if (text.isNotEmpty()) {
+                                    notifyJs("window.onNativeFinalSpeech && window.onNativeFinalSpeech(${JSONObject.quote(text)})")
+                                    // รอให้ AI คิด/ตอบเสร็จก่อน (JS จะสั่ง setThinkingState(false) หรือ speak() เอง)
+                                    // แต่ใส่ fallback เผื่อข้อความถูกกรองเป็น echo แล้วไม่เข้าคิด
+                                    scheduleMicRestart(1600L)
+                                } else if (continuousListening && isAppInForeground && !isAiThinking && !(echoGuardEnabled && isTtsSpeaking)) {
+                                    scheduleMicRestart(240L)
+                                }
                             }
-                        }
-                        override fun onEvent(eventType: Int, params: Bundle?) {}
-                    })
+                            override fun onPartialResults(partialResults: Bundle?) {
+                                cancelMicWatchdog()
+                                val text = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.trim().orEmpty()
+                                if (text.isNotEmpty()) {
+                                    consecutiveSilentTimeouts = 0
+                                    notifyJs("window.onNativePartialSpeech && window.onNativePartialSpeech(${JSONObject.quote(text)})")
+                                }
+                            }
+                            override fun onEvent(eventType: Int, params: Bundle?) {}
+                        })
+                    }
+                } catch (_: Exception) {
+                    null
+                }
+                if (speechRecognizer == null) {
+                    scheduleMicRestart(800L)
+                    return@post
                 }
             }
             val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
@@ -1048,14 +943,13 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
                 putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
                 putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 15000L)
-                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2500L)
-                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 2000L)
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2200L)
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1800L)
             }
             try {
                 muteMicBeepStreams()
                 isMicActivelyListening = true
                 speechRecognizer?.startListening(intent)
-                // Watchdog 6 วินาที: ถ้า SpeechRecognizer เงียบค้างโดยไม่เรียก onReadyForSpeech/onError ให้สร้างใหม่ทันที
                 cancelMicWatchdog()
                 val wd = Runnable {
                     if (continuousListening && isAppInForeground && isMicActivelyListening && !(echoGuardEnabled && isTtsSpeaking)) {
@@ -1068,7 +962,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             } catch (_: Exception) {
                 isMicActivelyListening = false
                 destroySpeechRecognizer()
-                scheduleMicRestart(650L)
+                scheduleMicRestart(600L)
             }
         }
     }
@@ -1130,7 +1024,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             val rc = tts?.speak(phrase, queueMode, ttsParams, uid) ?: TextToSpeech.ERROR
             if (rc == TextToSpeech.ERROR && idx == 0) speakFailed = true
             if (!speakFailed && idx < lastIdx) {
-                tts?.playSilentUtterance(220L, TextToSpeech.QUEUE_ADD, "s${session}_p_${idx}")
+                tts?.playSilentUtterance(180L, TextToSpeech.QUEUE_ADD, "s${session}_p_${idx}")
             }
         }
 
@@ -1202,30 +1096,35 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 .put("battery", bat)
                 .put("availRamMb", mi.availMem / (1024 * 1024))
                 .put("volume", getMediaVolumePercentInternal())
-                .put("wakeWord", wakeWordEnabled)
                 .toString()
         }
 
-        /* ---------------- Device Control (Apps, Maps, Calls, GPS, Alarm, Torch) ---------------- */
+        /* ---------------- Device Control (Samsung S24 Ultra Apps, Nearby Maps, Calls, GPS, Export) ---------------- */
+
+        @JavascriptInterface
+        fun listInstalledApps(): String = deviceController.listInstalledAppsJson().toString()
 
         @JavascriptInterface
         fun openApp(query: String): String {
             releaseMicAndAudioBeforeExternalApp()
-            requestDismissLockScreenIfNeeded()
             return deviceController.openApp(query).toString()
+        }
+
+        @JavascriptInterface
+        fun searchNearbyMaps(query: String, autoNavigate: Boolean): String {
+            releaseMicAndAudioBeforeExternalApp()
+            return deviceController.searchNearbyMaps(query, autoNavigate).toString()
         }
 
         @JavascriptInterface
         fun navigateMaps(destination: String, mode: String): String {
             releaseMicAndAudioBeforeExternalApp()
-            requestDismissLockScreenIfNeeded()
             return deviceController.navigateMaps(destination, mode).toString()
         }
 
         @JavascriptInterface
         fun callContact(query: String): String {
             releaseMicAndAudioBeforeExternalApp()
-            requestDismissLockScreenIfNeeded()
             val res = deviceController.callContact(query)
             if (res.optString("needsPermission") == "contacts") {
                 mainHandler.post {
@@ -1239,10 +1138,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
 
         @JavascriptInterface
-        fun getCachedLocationSilent(): String {
-            // คืนค่าทันที (0ms ไม่บล็อก WebView) และสั่งอัปเดตพิกัดเบื้องหลังอัตโนมัติ
-            return deviceController.getCachedLocationInstant().toString()
-        }
+        fun getCachedLocationSilent(): String = deviceController.getCachedLocationInstant().toString()
 
         @JavascriptInterface
         fun getDeviceLocation(): String {
@@ -1261,52 +1157,45 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         @JavascriptInterface
         fun setAlarm(hour: Int, minute: Int, label: String): String {
             releaseMicAndAudioBeforeExternalApp()
-            requestDismissLockScreenIfNeeded()
             return deviceController.setAlarm(hour, minute, label).toString()
         }
 
         @JavascriptInterface
-        fun toggleFlashlight(on: Boolean): String {
-            return deviceController.toggleFlashlight(on).toString()
-        }
+        fun toggleFlashlight(on: Boolean): String = deviceController.toggleFlashlight(on).toString()
 
         @JavascriptInterface
         fun openUrl(url: String): String {
             releaseMicAndAudioBeforeExternalApp()
-            requestDismissLockScreenIfNeeded()
             return deviceController.openUrl(url).toString()
         }
 
         @JavascriptInterface
-        fun setWakeWordEnabled(enabled: Boolean): Boolean {
-            wakeWordEnabled = enabled
-            prefs.edit().putBoolean("wake_word_enabled", enabled).apply()
-            mainHandler.post {
-                if (enabled) {
-                    val perms = mutableListOf<String>()
-                    if (!hasRecordAudioPermission()) perms.add(Manifest.permission.RECORD_AUDIO)
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                        ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-                    ) {
-                        perms.add(Manifest.permission.POST_NOTIFICATIONS)
-                    }
-                    if (perms.isNotEmpty()) {
-                        requestPermissionsSafely(perms.toTypedArray(), REQ_WAKE_PERM)
-                    } else {
-                        ensureWakeServiceStartedInForeground(mainForeground = true)
-                    }
-                } else {
-                    notifyWakeServiceState(WakeWordService.ACTION_STOP)
-                }
+        fun copyToClipboard(text: String): Boolean {
+            return try {
+                val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                cm.setPrimaryClip(ClipData.newPlainText("Alis Voice AI", text))
+                true
+            } catch (_: Exception) {
+                false
             }
-            return enabled
         }
 
         @JavascriptInterface
-        fun isWakeWordEnabled(): Boolean = wakeWordEnabled
-
-        @JavascriptInterface
-        fun openBatterySettings(): Boolean = deviceController.openBatteryOptimizationSettings()
+        fun shareText(title: String, text: String): Boolean {
+            return try {
+                val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_SUBJECT, title.ifBlank { "Alis Voice AI Export" })
+                    putExtra(Intent.EXTRA_TEXT, text)
+                }
+                val chooser = Intent.createChooser(sendIntent, title.ifBlank { "ส่งออกข้อความจาก Alis" })
+                chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                startActivity(chooser)
+                true
+            } catch (_: Exception) {
+                false
+            }
+        }
 
         @JavascriptInterface
         fun requestAssistantPermissions() {
@@ -1319,7 +1208,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                     Manifest.permission.CALL_PHONE
                 )
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    perms.add(Manifest.permission.POST_NOTIFICATIONS)
+                    perms.add(Manifest.permission.READ_MEDIA_IMAGES)
                 }
                 val missing = perms.filter {
                     ContextCompat.checkSelfPermission(this@MainActivity, it) != PackageManager.PERMISSION_GRANTED
@@ -1327,13 +1216,27 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 if (missing.isNotEmpty()) {
                     requestPermissionsSafely(missing.toTypedArray(), REQ_ASSISTANT_PERMS)
                 } else {
-                    deviceController.refreshLocationAsync()
+                    deviceController.warmCachesAsync()
                     notifyJs("window.onNativePermissionResult && window.onNativePermissionResult('assistant', true)")
                 }
             }
         }
 
         /* ---------------- Mic & Speech ---------------- */
+
+        @JavascriptInterface
+        fun setThinkingState(thinking: Boolean) {
+            isAiThinking = thinking
+            mainHandler.post {
+                if (thinking) {
+                    // พักไมค์ระหว่างรอ AI คิด เพื่อไม่ให้รีสตาร์ทไมค์รบกวนและไม่ชนตอนเริ่มพูด TTS
+                    pauseMicInternal()
+                    unmuteMicBeepStreams()
+                } else if (continuousListening && isAppInForeground && !isTtsSpeaking) {
+                    scheduleMicRestart(350L)
+                }
+            }
+        }
 
         @JavascriptInterface
         fun startContinuousMicSession(mode: Int) {
@@ -1364,7 +1267,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 }
                 notifyJs("window.onNativeSpeakingState && window.onNativeSpeakingState(false)")
                 notifyJs("window.onNativeTtsStatus && window.onNativeTtsStatus(${JSONObject.quote(ttsStatus)})")
-                if (continuousListening && isAppInForeground) scheduleMicRestart(150L)
+                if (continuousListening && isAppInForeground && !isAiThinking) scheduleMicRestart(150L)
                 return
             }
             mainHandler.post {
@@ -1375,6 +1278,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 if (echoGuardEnabled && (wasMicActive || continuousListening)) {
                     pauseMicInternal()
                 }
+                // ป้องกัน setThinkingState(false) ที่ตามมาติดๆ ไปสั่งเปิดไมค์แข่งกับ TTS
+                isTtsSpeaking = true
                 if (wasMicActive) {
                     val startRun = Runnable { executeSpeak(session, text, rate, pitch) }
                     ttsPendingStartRunnable = startRun
@@ -1397,8 +1302,9 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     }
 
     override fun onDestroy() {
+        fileChooserCallback?.onReceiveValue(null)
+        fileChooserCallback = null
         cancelTtsTimers()
-        cancelPageLoadWatchdog()
         cancelMicWatchdog()
         stopListeningInternal()
         unmuteMicBeepStreams()

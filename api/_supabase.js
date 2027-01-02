@@ -1,7 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { timingSafeEqual } from 'node:crypto';
 
-export const APP_VERSION = '4.0.1';
+export const APP_VERSION = '5.0.1';
 
 let cachedClient = null;
 

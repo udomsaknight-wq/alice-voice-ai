@@ -12,10 +12,11 @@ android {
         applicationId = "com.alice.voiceai"
         minSdk = 24
         targetSdk = 35
-        versionCode = 41
-        versionName = "4.0.1"
+        versionCode = 51
+        versionName = "5.0.1"
         multiDexEnabled = true
-        val rawUrl = (project.findProperty("VERCEL_APP_URL") as String?)?.trim() ?: ""
+        val rawUrl = (project.findProperty("VERCEL_APP_URL") as String?)?.trim()?.ifEmpty { "https://alice-voice-ai.vercel.app" }
+            ?: "https://alice-voice-ai.vercel.app"
         val escapedUrl = rawUrl.replace("\\", "\\\\").replace("\"", "\\\"")
         buildConfigField("String", "VERCEL_APP_URL", "\"$escapedUrl\"")
     }

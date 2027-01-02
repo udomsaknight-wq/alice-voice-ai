@@ -18,6 +18,7 @@ import android.provider.ContactsContract
 import android.provider.MediaStore
 import android.provider.Settings
 import androidx.core.content.ContextCompat
+import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Locale
 import java.util.concurrent.CountDownLatch
@@ -25,8 +26,10 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 /**
- * ควบคุมการทำงานบนมือถือ Android แทนผู้ใช้ (Non-blocking & Cached เพื่อความเสถียรและไวสุด):
- * เปิดแอปทุกชนิด, นำทาง Google Maps, โทรหาเพื่อนจากสมุดรายชื่อ, อ่านพิกัด GPS, ตั้งปลุก, ไฟฉาย
+ * ควบคุมการทำงานบนมือถือ Android (ออกแบบพิเศษสำหรับ Samsung S24 Ultra / One UI และ Android ทั่วไป):
+ * - เข้าถึงและเปิดได้ทุกแอปในเครื่อง (Launcher + System + Samsung One UI + แอปธนาคารไทย)
+ * - ค้นหาสถานที่ใกล้ฉัน (ร้านอาหาร, โรงพยาบาล, ปั๊มน้ำมัน ฯลฯ) และเปิด Google Maps นำทางทันที
+ * - โทรหาเพื่อนจากสมุดรายชื่อ, อ่านพิกัด GPS (Non-blocking Cache), ตั้งปลุก, ไฟฉาย
  */
 class DeviceController(private val context: Context) {
 
@@ -34,13 +37,81 @@ class DeviceController(private val context: Context) {
     @Volatile private var cachedLocationAt: Long = 0L
     @Volatile private var cachedLauncherApps: List<Pair<String, String>> = emptyList()
     @Volatile private var cachedAppsAt: Long = 0L
+    private val appsCacheLock = Any()
     private val bgExecutor = Executors.newSingleThreadExecutor()
 
     companion object {
         private const val LOCATION_CACHE_MS = 5 * 60 * 1000L
-        private const val APPS_CACHE_MS = 60 * 1000L
+        private const val APPS_CACHE_MS = 5 * 60 * 1000L
 
         private val APP_ALIASES: Map<String, List<String>> = mapOf(
+            // Samsung S24 Ultra / One UI Native Apps
+            "camera" to listOf("com.sec.android.app.camera"),
+            "กล้อง" to listOf("com.sec.android.app.camera"),
+            "gallery" to listOf("com.sec.android.gallery3d", "com.google.android.apps.photos"),
+            "แกลเลอรี่" to listOf("com.sec.android.gallery3d", "com.google.android.apps.photos"),
+            "แกลเลอรี" to listOf("com.sec.android.gallery3d", "com.google.android.apps.photos"),
+            "รูปภาพ" to listOf("com.sec.android.gallery3d", "com.google.android.apps.photos"),
+            "samsung notes" to listOf("com.samsung.android.app.notes"),
+            "โน้ต" to listOf("com.samsung.android.app.notes", "com.google.android.keep"),
+            "จดบันทึก" to listOf("com.samsung.android.app.notes", "com.google.android.keep"),
+            "notes" to listOf("com.samsung.android.app.notes", "com.google.android.keep"),
+            "my files" to listOf("com.sec.android.app.myfiles", "com.google.android.apps.nbu.files"),
+            "ไฟล์ส่วนตัว" to listOf("com.sec.android.app.myfiles", "com.google.android.apps.nbu.files"),
+            "ไฟล์ของฉัน" to listOf("com.sec.android.app.myfiles", "com.google.android.apps.nbu.files"),
+            "samsung internet" to listOf("com.sec.android.app.sbrowser"),
+            "อินเทอร์เน็ต" to listOf("com.sec.android.app.sbrowser", "com.android.chrome"),
+            "messages" to listOf("com.samsung.android.messaging", "com.google.android.apps.messaging"),
+            "ข้อความ" to listOf("com.samsung.android.messaging", "com.google.android.apps.messaging"),
+            "sms" to listOf("com.samsung.android.messaging", "com.google.android.apps.messaging"),
+            "phone" to listOf("com.samsung.android.dialer", "com.google.android.dialer"),
+            "โทรศัพท์" to listOf("com.samsung.android.dialer", "com.google.android.dialer"),
+            "contacts" to listOf("com.samsung.android.app.contacts", "com.google.android.contacts"),
+            "รายชื่อ" to listOf("com.samsung.android.app.contacts", "com.google.android.contacts"),
+            "clock" to listOf("com.sec.android.app.clockpackage", "com.google.android.deskclock"),
+            "นาฬิกา" to listOf("com.sec.android.app.clockpackage", "com.google.android.deskclock"),
+            "นาฬิกาปลุก" to listOf("com.sec.android.app.clockpackage", "com.google.android.deskclock"),
+            "calendar" to listOf("com.samsung.android.calendar", "com.google.android.calendar"),
+            "ปฏิทิน" to listOf("com.samsung.android.calendar", "com.google.android.calendar"),
+            "calculator" to listOf("com.sec.android.app.popupcalculator", "com.google.android.calculator"),
+            "เครื่องคิดเลข" to listOf("com.sec.android.app.popupcalculator", "com.google.android.calculator"),
+            "samsung health" to listOf("com.sec.android.app.shealth"),
+            "สุขภาพ" to listOf("com.sec.android.app.shealth"),
+            "samsung wallet" to listOf("com.samsung.android.spay"),
+            "samsung pay" to listOf("com.samsung.android.spay"),
+            "smartthings" to listOf("com.samsung.android.oneconnect"),
+            "สมาร์ทติงส์" to listOf("com.samsung.android.oneconnect"),
+            "voice recorder" to listOf("com.sec.android.app.voicenote"),
+            "บันทึกเสียง" to listOf("com.sec.android.app.voicenote"),
+            "galaxy store" to listOf("com.sec.android.app.samsungapps"),
+            "play store" to listOf("com.android.vending"),
+            "เพลย์สโตร์" to listOf("com.android.vending"),
+            "settings" to listOf("com.android.settings"),
+            "ตั้งค่า" to listOf("com.android.settings"),
+            "การตั้งค่า" to listOf("com.android.settings"),
+
+            // Weather
+            "weather" to listOf(
+                "com.sec.android.daemonapp",
+                "com.google.android.apps.weather",
+                "com.accuweather.android",
+                "com.weather.Weather",
+                "com.miui.weather2",
+                "com.coloros.weather2"
+            ),
+            "สภาพอากาศ" to listOf(
+                "com.sec.android.daemonapp",
+                "com.google.android.apps.weather",
+                "com.accuweather.android",
+                "com.weather.Weather"
+            ),
+            "อากาศ" to listOf(
+                "com.sec.android.daemonapp",
+                "com.google.android.apps.weather",
+                "com.accuweather.android"
+            ),
+
+            // Social, Media & Communication
             "facebook" to listOf("com.facebook.katana", "com.facebook.lite"),
             "เฟซบุ๊ก" to listOf("com.facebook.katana", "com.facebook.lite"),
             "เฟสบุ๊ค" to listOf("com.facebook.katana", "com.facebook.lite"),
@@ -52,12 +123,26 @@ class DeviceController(private val context: Context) {
             "youtube" to listOf("com.google.android.youtube"),
             "ยูทูป" to listOf("com.google.android.youtube"),
             "ยูทูบ" to listOf("com.google.android.youtube"),
+            "youtube music" to listOf("com.google.android.apps.youtube.music"),
             "tiktok" to listOf("com.ss.android.ugc.trill", "com.zhiliaoapp.musically"),
             "ติ๊กต็อก" to listOf("com.ss.android.ugc.trill", "com.zhiliaoapp.musically"),
             "ติ๊กต๊อก" to listOf("com.ss.android.ugc.trill", "com.zhiliaoapp.musically"),
             "instagram" to listOf("com.instagram.android"),
             "ไอจี" to listOf("com.instagram.android"),
             "อินสตาแกรม" to listOf("com.instagram.android"),
+            "threads" to listOf("com.instagram.barcelona"),
+            "whatsapp" to listOf("com.whatsapp"),
+            "telegram" to listOf("org.telegram.messenger"),
+            "discord" to listOf("com.discord"),
+            "x" to listOf("com.twitter.android"),
+            "twitter" to listOf("com.twitter.android"),
+            "ทวิตเตอร์" to listOf("com.twitter.android"),
+            "spotify" to listOf("com.spotify.music"),
+            "สปอติฟาย" to listOf("com.spotify.music"),
+            "netflix" to listOf("com.netflix.mediaclient"),
+            "เน็ตฟลิกซ์" to listOf("com.netflix.mediaclient"),
+
+            // Maps, Google & Productivity
             "maps" to listOf("com.google.android.apps.maps"),
             "map" to listOf("com.google.android.apps.maps"),
             "google maps" to listOf("com.google.android.apps.maps"),
@@ -69,9 +154,14 @@ class DeviceController(private val context: Context) {
             "gmail" to listOf("com.google.android.gm"),
             "จีเมล" to listOf("com.google.android.gm"),
             "อีเมล" to listOf("com.google.android.gm"),
-            "spotify" to listOf("com.spotify.music"),
-            "สปอติฟาย" to listOf("com.spotify.music"),
-            "youtube music" to listOf("com.google.android.apps.youtube.music"),
+            "drive" to listOf("com.google.android.apps.docs"),
+            "กูเกิลไดรฟ์" to listOf("com.google.android.apps.docs"),
+            "translate" to listOf("com.google.android.apps.translate"),
+            "แปลภาษา" to listOf("com.google.android.apps.translate"),
+            "chatgpt" to listOf("com.openai.chatgpt"),
+            "gemini" to listOf("com.google.android.apps.bard"),
+
+            // Shopping & Delivery
             "shopee" to listOf("com.shopee.th"),
             "ช้อปปี้" to listOf("com.shopee.th"),
             "lazada" to listOf("com.lazada.android"),
@@ -80,50 +170,24 @@ class DeviceController(private val context: Context) {
             "แกร็บ" to listOf("com.grabtaxi.passenger"),
             "line man" to listOf("com.linecorp.linemanth"),
             "ไลน์แมน" to listOf("com.linecorp.linemanth"),
-            "whatsapp" to listOf("com.whatsapp"),
-            "telegram" to listOf("org.telegram.messenger"),
-            "x" to listOf("com.twitter.android"),
-            "twitter" to listOf("com.twitter.android"),
-            "ทวิตเตอร์" to listOf("com.twitter.android"),
-            "weather" to listOf(
-                "com.sec.android.daemonapp",
-                "com.miui.weather2",
-                "com.coloros.weather2",
-                "com.vivo.weather",
-                "com.accuweather.android",
-                "com.weather.Weather",
-                "com.google.android.apps.weather"
-            ),
-            "สภาพอากาศ" to listOf(
-                "com.sec.android.daemonapp",
-                "com.miui.weather2",
-                "com.coloros.weather2",
-                "com.vivo.weather",
-                "com.accuweather.android",
-                "com.weather.Weather",
-                "com.google.android.apps.weather"
-            ),
-            "อากาศ" to listOf(
-                "com.sec.android.daemonapp",
-                "com.miui.weather2",
-                "com.coloros.weather2",
-                "com.vivo.weather",
-                "com.accuweather.android",
-                "com.weather.Weather",
-                "com.google.android.apps.weather"
-            ),
-            "calculator" to listOf("com.sec.android.app.popupcalculator", "com.google.android.calculator", "com.miui.calculator"),
-            "เครื่องคิดเลข" to listOf("com.sec.android.app.popupcalculator", "com.google.android.calculator", "com.miui.calculator"),
-            "gallery" to listOf("com.sec.android.gallery3d", "com.google.android.apps.photos", "com.miui.gallery"),
-            "แกลเลอรี่" to listOf("com.sec.android.gallery3d", "com.google.android.apps.photos", "com.miui.gallery"),
-            "รูปภาพ" to listOf("com.sec.android.gallery3d", "com.google.android.apps.photos", "com.miui.gallery"),
-            "calendar" to listOf("com.samsung.android.calendar", "com.google.android.calendar"),
-            "ปฏิทิน" to listOf("com.samsung.android.calendar", "com.google.android.calendar"),
+            "7-eleven" to listOf("com.seveneleven.th"),
+            "เซเว่น" to listOf("com.seveneleven.th"),
+
+            // Thai Banking & Wallets
             "kplus" to listOf("com.kasikorn.retail.mbanking.wap"),
             "เคพลัส" to listOf("com.kasikorn.retail.mbanking.wap"),
+            "กสิกร" to listOf("com.kasikorn.retail.mbanking.wap"),
             "scb" to listOf("com.scb.phone"),
             "ไทยพาณิชย์" to listOf("com.scb.phone"),
             "กรุงไทย" to listOf("ktbcs.netbank"),
+            "krungthai" to listOf("ktbcs.netbank"),
+            "กรุงศรี" to listOf("com.krungsri.kma"),
+            "กรุงเทพ" to listOf("com.bbl.mobilebanking"),
+            "ttb" to listOf("com.TMBTOUCH.PRODUCTION"),
+            "ทีทีบี" to listOf("com.TMBTOUCH.PRODUCTION"),
+            "ออมสิน" to listOf("com.gsb.mymo"),
+            "mymo" to listOf("com.gsb.mymo"),
+            "เป๋าตัง" to listOf("com.ktb.customer.qr"),
             "truemoney" to listOf("th.co.truemoney.wallet"),
             "ทรูมันนี่" to listOf("th.co.truemoney.wallet")
         )
@@ -152,6 +216,27 @@ class DeviceController(private val context: Context) {
         }
     }
 
+    /** อุ่นแคชรายชื่อแอปทั้งหมดบน S24 Ultra และพิกัด GPS ใน Background Thread เพื่อให้คำสั่งแรกทำงานทันที (<5ms) */
+    fun warmCachesAsync() {
+        try {
+            bgExecutor.execute {
+                try { getCachedLauncherApps(context.packageManager) } catch (_: Exception) {}
+                if (hasLocationPermission()) {
+                    try { getLocationJson() } catch (_: Exception) {}
+                }
+            }
+        } catch (_: Exception) {}
+    }
+
+    fun listInstalledAppsJson(): JSONObject {
+        val apps = getCachedLauncherApps(context.packageManager)
+        val arr = JSONArray()
+        for ((label, pkg) in apps) {
+            arr.put(JSONObject().put("name", label).put("packageName", pkg))
+        }
+        return JSONObject().put("ok", true).put("count", apps.size).put("apps", arr)
+    }
+
     fun openApp(rawQuery: String): JSONObject {
         val query = rawQuery.trim()
         if (query.isEmpty()) return JSONObject().put("ok", false).put("error", "ไม่ได้ระบุชื่อแอป")
@@ -165,22 +250,30 @@ class DeviceController(private val context: Context) {
             }
         }
         if (lower in listOf("camera", "กล้อง", "ถ่ายรูป")) {
+            val secCam = pm.getLaunchIntentForPackage("com.sec.android.app.camera")
+            if (secCam != null && startActivitySafely(secCam)) {
+                return JSONObject().put("ok", true).put("app", "กล้อง")
+            }
             if (startActivitySafely(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA))) {
                 return JSONObject().put("ok", true).put("app", "กล้อง")
             }
         }
         if (lower in listOf("clock", "alarm", "นาฬิกา", "นาฬิกาปลุก")) {
+            val secClock = pm.getLaunchIntentForPackage("com.sec.android.app.clockpackage")
+            if (secClock != null && startActivitySafely(secClock)) {
+                return JSONObject().put("ok", true).put("app", "นาฬิกา")
+            }
             if (startActivitySafely(Intent(AlarmClock.ACTION_SHOW_ALARMS))) {
                 return JSONObject().put("ok", true).put("app", "นาฬิกาปลุก")
             }
         }
 
-        // 1. ตรวจจากชื่อแพ็กเกจตรงๆ หรือตาราง Alias ยอดนิยม
+        // 1. ตรวจจากชื่อแพ็กเกจตรงๆ หรือตาราง Alias (Samsung One UI + แอปยอดนิยม + ธนาคารไทย)
         val candidatePackages = mutableListOf<String>()
         if (lower.contains(".")) candidatePackages.add(query)
         APP_ALIASES[lower]?.let { candidatePackages.addAll(it) }
         for ((alias, pkgs) in APP_ALIASES) {
-            if (lower.contains(alias) || alias.contains(lower)) {
+            if (lower.contains(alias) || (lower.length >= 2 && alias.contains(lower))) {
                 candidatePackages.addAll(pkgs)
             }
         }
@@ -197,22 +290,30 @@ class DeviceController(private val context: Context) {
             }
         }
 
-        // 2. ค้นหาแบบ Fuzzy จากแอปทั้งหมดที่ติดตั้งในเครื่อง (ใช้ Cache 60 วิเพื่อความเร็ว <5ms)
+        // 2. ค้นหาแบบ Fuzzy จากทุกแอปที่ติดตั้งบนเครื่อง (Launcher + System Launchable Apps)
         val apps = getCachedLauncherApps(pm)
         val normalizedQ = lower.replace(Regex("[\\s._-]+"), "")
+        val qTokens = lower.split(Regex("[\\s._-]+")).filter { it.length >= 2 }
         var bestPkg: String? = null
         var bestLabel: String? = null
         var bestScore = 0
 
         for ((label, pkg) in apps) {
             val normLabel = label.lowercase(Locale.ROOT).replace(Regex("[\\s._-]+"), "")
-            val score = when {
+            val lowerPkg = pkg.lowercase(Locale.ROOT)
+            val pkgTail = lowerPkg.substringAfterLast('.')
+            var score = when {
                 normLabel == normalizedQ -> 100
-                normLabel.startsWith(normalizedQ) -> 80
-                normLabel.contains(normalizedQ) -> 60
-                normalizedQ.length >= 3 && normalizedQ.contains(normLabel) && normLabel.length >= 3 -> 45
-                pkg.lowercase(Locale.ROOT).contains(normalizedQ) -> 40
+                normLabel.startsWith(normalizedQ) -> 85
+                normLabel.contains(normalizedQ) -> 68
+                normalizedQ.length >= 3 && normalizedQ.contains(normLabel) && normLabel.length >= 3 -> 52
+                pkgTail == normalizedQ -> 75
+                lowerPkg.contains(normalizedQ) && normalizedQ.length >= 3 -> 45
                 else -> 0
+            }
+            if (score == 0 && qTokens.isNotEmpty()) {
+                val hits = qTokens.count { tok -> normLabel.contains(tok) || lowerPkg.contains(tok) }
+                if (hits > 0) score = 25 + hits * 15
             }
             if (score > bestScore) {
                 bestScore = score
@@ -221,7 +322,7 @@ class DeviceController(private val context: Context) {
             }
         }
 
-        if (bestPkg != null) {
+        if (bestPkg != null && bestScore >= 40) {
             val launch = pm.getLaunchIntentForPackage(bestPkg)
             if (launch != null && startActivitySafely(launch)) {
                 return JSONObject().put("ok", true).put("app", bestLabel ?: query).put("packageName", bestPkg)
@@ -239,6 +340,53 @@ class DeviceController(private val context: Context) {
         return JSONObject().put("ok", false).put("error", "ไม่พบแอป $query ในเครื่องนี้ค่ะ")
     }
 
+    /**
+     * ค้นหาสถานที่ใกล้ฉัน (ร้านอาหาร, โรงพยาบาล, ปั๊มน้ำมัน, เซเว่น ฯลฯ) แล้วเปิด Google Maps แสดง/นำทางทันที
+     */
+    fun searchNearbyMaps(rawQuery: String, autoNavigate: Boolean = false): JSONObject {
+        val clean = rawQuery
+            .replace(Regex("(?:ใกล้ฉัน|ใกล้ๆฉัน|ใกล้ๆ|แถวนี้|ที่ใกล้ที่สุด|ใกล้ที่สุด)"), "")
+            .trim()
+        val target = clean.ifEmpty { rawQuery.trim() }
+        if (target.isEmpty()) return JSONObject().put("ok", false).put("error", "ไม่ได้ระบุสถานที่ที่ต้องการค้นหา")
+
+        // กรณีสั่งนำทางไปจุดใกล้ที่สุดโดยตรง (เช่น "พาไปโรงพยาบาลใกล้ฉัน")
+        if (autoNavigate) {
+            val navUri = Uri.parse("google.navigation:q=${Uri.encode("$target ใกล้ฉัน")}&mode=d")
+            val navIntent = Intent(Intent.ACTION_VIEW, navUri).apply {
+                setPackage("com.google.android.apps.maps")
+            }
+            if (startActivitySafely(navIntent)) {
+                return JSONObject().put("ok", true).put("query", target).put("mode", "navigate")
+            }
+        }
+
+        // ใช้พิกัด GPS ปัจจุบันจาก Cache (0ms) เพื่อให้ Google Maps ปักหมุดรอบตัวผู้ใช้แม่นยำทันที
+        val loc = getCachedLocationInstant()
+        val geoUri = if (loc.optBoolean("ok", false)) {
+            val lat = loc.optDouble("lat", 0.0)
+            val lon = loc.optDouble("lon", 0.0)
+            Uri.parse("geo:$lat,$lon?q=${Uri.encode(target)}")
+        } else {
+            Uri.parse("geo:0,0?q=${Uri.encode("$target ใกล้ฉัน")}")
+        }
+
+        val mapsIntent = Intent(Intent.ACTION_VIEW, geoUri).apply {
+            setPackage("com.google.android.apps.maps")
+        }
+        if (startActivitySafely(mapsIntent)) {
+            return JSONObject().put("ok", true).put("query", target).put("mode", "nearby_map")
+        }
+
+        // Fallback กรณีเครื่องไม่มีแอป Google Maps -> เปิดผ่านเบราว์เซอร์
+        val webUri = Uri.parse("https://www.google.com/maps/search/?api=1&query=${Uri.encode("$target ใกล้ฉัน")}")
+        if (startActivitySafely(Intent(Intent.ACTION_VIEW, webUri))) {
+            return JSONObject().put("ok", true).put("query", target).put("mode", "web")
+        }
+
+        return JSONObject().put("ok", false).put("error", "ไม่สามารถเปิดแผนที่ค้นหา $target ได้ค่ะ")
+    }
+
     fun navigateMaps(destination: String, mode: String): JSONObject {
         val dest = destination.trim()
         if (dest.isEmpty()) return JSONObject().put("ok", false).put("error", "ไม่ได้ระบุปลายทาง")
@@ -246,10 +394,9 @@ class DeviceController(private val context: Context) {
             "w", "walk", "walking", "เดิน" -> "w"
             "b", "bike", "bicycle", "จักรยาน" -> "b"
             "l", "moto", "motorcycle", "มอเตอร์ไซค์" -> "l"
-            else -> "d" // ขับรถ (คำนวณเส้นทางเร็วที่สุดตามจราจรจริง)
+            else -> "d"
         }
 
-        // เปิด Google Maps โหมดนำทาง Turn-by-Turn เส้นทางที่ดีที่สุดทันที
         val navUri = Uri.parse("google.navigation:q=${Uri.encode(dest)}&mode=$safeMode")
         val mapsIntent = Intent(Intent.ACTION_VIEW, navUri).apply {
             setPackage("com.google.android.apps.maps")
@@ -258,7 +405,6 @@ class DeviceController(private val context: Context) {
             return JSONObject().put("ok", true).put("destination", dest).put("mode", safeMode)
         }
 
-        // Fallback หากไม่มีแอป Google Maps -> เปิดผ่านเว็บ Google Maps Directions
         val travelMode = when (safeMode) {
             "w" -> "walking"
             "b" -> "bicycling"
@@ -277,13 +423,11 @@ class DeviceController(private val context: Context) {
         val query = rawQuery.trim()
         if (query.isEmpty()) return JSONObject().put("ok", false).put("error", "ไม่ได้ระบุชื่อหรือเบอร์โทร")
 
-        // กรณีเป็นเบอร์โทรศัพท์โดยตรง
         val digits = query.replace(Regex("[^0-9+*#]"), "")
         if (digits.length >= 3 && query.replace(Regex("[\\s\\-+*#()0-9]"), "").isEmpty()) {
             return dialOrCallNumber(digits, digits)
         }
 
-        // กรณีเป็นชื่อเพื่อนในสมุดรายชื่อ
         if (!hasContactsPermission()) {
             return JSONObject().put("ok", false).put("needsPermission", "contacts").put("query", query)
         }
@@ -348,29 +492,61 @@ class DeviceController(private val context: Context) {
         }
     }
 
+    /** รวมทุกแอปที่เปิดได้บนเครื่องแบบ Thread-safe และไม่สแกนซ้ำ (Launcher + Non-overlay Launchable Apps) */
     private fun getCachedLauncherApps(pm: PackageManager): List<Pair<String, String>> {
         val now = System.currentTimeMillis()
         val cached = cachedLauncherApps
         if (cached.isNotEmpty() && (now - cachedAppsAt) < APPS_CACHE_MS) return cached
-        val mainIntent = Intent(Intent.ACTION_MAIN, null).addCategory(Intent.CATEGORY_LAUNCHER)
-        val resolved = try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                pm.queryIntentActivities(mainIntent, PackageManager.ResolveInfoFlags.of(0))
-            } else {
-                @Suppress("DEPRECATION")
-                pm.queryIntentActivities(mainIntent, 0)
+
+        synchronized(appsCacheLock) {
+            val recheck = cachedLauncherApps
+            if (recheck.isNotEmpty() && (System.currentTimeMillis() - cachedAppsAt) < APPS_CACHE_MS) return recheck
+
+            val seen = LinkedHashMap<String, String>()
+            val mainIntent = Intent(Intent.ACTION_MAIN, null).addCategory(Intent.CATEGORY_LAUNCHER)
+            val resolved = try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    pm.queryIntentActivities(mainIntent, PackageManager.ResolveInfoFlags.of(0))
+                } else {
+                    @Suppress("DEPRECATION")
+                    pm.queryIntentActivities(mainIntent, 0)
+                }
+            } catch (_: Exception) {
+                emptyList()
             }
-        } catch (_: Exception) {
-            emptyList()
+            for (ri in resolved) {
+                val pkg = ri.activityInfo?.packageName.orEmpty()
+                val label = ri.loadLabel(pm).toString().trim()
+                if (pkg.isNotEmpty() && label.isNotEmpty() && pkg != context.packageName) {
+                    seen[pkg] = label
+                }
+            }
+
+            val installed = try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    pm.getInstalledApplications(PackageManager.ApplicationInfoFlags.of(0))
+                } else {
+                    @Suppress("DEPRECATION")
+                    pm.getInstalledApplications(0)
+                }
+            } catch (_: Exception) {
+                emptyList()
+            }
+            for (ai in installed) {
+                val pkg = ai.packageName.orEmpty()
+                if (pkg.isEmpty() || pkg == context.packageName || seen.containsKey(pkg)) continue
+                if (pkg.contains(".overlay") || pkg.startsWith("com.android.internal") || pkg.startsWith("android.auto_generated")) continue
+                if (pm.getLaunchIntentForPackage(pkg) != null) {
+                    val label = try { pm.getApplicationLabel(ai).toString().trim() } catch (_: Exception) { "" }
+                    if (label.isNotEmpty()) seen[pkg] = label
+                }
+            }
+
+            val list = seen.entries.map { Pair(it.value, it.key) }
+            cachedLauncherApps = list
+            cachedAppsAt = System.currentTimeMillis()
+            return list
         }
-        val list = resolved.mapNotNull { ri ->
-            val label = ri.loadLabel(pm).toString().trim()
-            val pkg = ri.activityInfo?.packageName.orEmpty()
-            if (label.isEmpty() || pkg.isEmpty() || pkg == context.packageName) null else Pair(label, pkg)
-        }
-        cachedLauncherApps = list
-        cachedAppsAt = now
-        return list
     }
 
     /** คืนค่าพิกัดจาก Cache ทันที (0ms ไม่บล็อก WebView) และสั่งอัปเดตเบื้องหลังถ้าข้อมูลเก่า */
@@ -462,7 +638,7 @@ class DeviceController(private val context: Context) {
                         latch.countDown()
                     }
                 })
-                latch.await(1500, TimeUnit.MILLISECONDS)
+                latch.await(800, TimeUnit.MILLISECONDS)
                 resultName
             } else {
                 @Suppress("DEPRECATION")
@@ -525,12 +701,5 @@ class DeviceController(private val context: Context) {
         } else {
             JSONObject().put("ok", false).put("error", "เปิดลิงก์ไม่สำเร็จ")
         }
-    }
-
-    fun openBatteryOptimizationSettings(): Boolean {
-        val intent = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
-        if (startActivitySafely(intent)) return true
-        val appDetails = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))
-        return startActivitySafely(appDetails)
     }
 }

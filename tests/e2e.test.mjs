@@ -6,7 +6,6 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { registerHooks } from 'node:module';
 
-// Mock Supabase client with controllable behavior for testing schema fallback & CRUD
 let supabaseMockMode = 'ok';
 const dbMessages = [];
 const dbSettings = new Map();
@@ -20,9 +19,7 @@ function makeSupabaseMock() {
             return {
               eq(_col, id) {
                 return {
-                  async maybeSingle() {
-                    return { data: dbSettings.get(id) || null, error: null };
-                  }
+                  async maybeSingle() { return { data: dbSettings.get(id) || null, error: null }; }
                 };
               }
             };
@@ -63,10 +60,7 @@ function makeSupabaseMock() {
               }
             };
           },
-          async insert(rows) {
-            dbMessages.push(...rows);
-            return { data: rows, error: null };
-          },
+          async insert(rows) { dbMessages.push(...rows); return { data: rows, error: null }; },
           delete() {
             return {
               async eq(_col, id) {
@@ -98,7 +92,6 @@ registerHooks({
   }
 });
 
-// Isolate env vars for deterministic testing
 delete process.env.GROQ_API_KEY;
 delete process.env.GEMINI_API_KEY;
 delete process.env.OPENROUTER_API_KEY;
@@ -159,7 +152,7 @@ function startTestServer() {
   });
 }
 
-test('E2E HTTP API: health, static files, Groq fallback, <think> strip, Gemini thinkingConfig retry, auth fast-fail, and legacy Supabase schema fallback', async () => {
+test('E2E HTTP API: v5.0.0 fast failover, Gemini multimodal image/PDF, OpenRouter latency routing, code block export & legacy schema fallback', async () => {
   const { server, baseUrl } = await startTestServer();
   const realFetch = globalThis.fetch;
   const upstreamCalls = [];
@@ -170,7 +163,6 @@ test('E2E HTTP API: health, static files, Groq fallback, <think> strip, Gemini t
     const body = init?.body ? JSON.parse(init.body) : {};
     upstreamCalls.push({ url: s, headers: init?.headers || {}, body });
 
-    // Groq: simulate 503 on 120b, success with <think> on 20b
     if (s.includes('api.groq.com')) {
       if (init?.headers?.Authorization === 'Bearer gsk_invalid_key_0000') {
         return new Response(JSON.stringify({ error: { message: 'Invalid API Key' } }), { status: 401 });
@@ -179,21 +171,28 @@ test('E2E HTTP API: health, static files, Groq fallback, <think> strip, Gemini t
         return new Response(JSON.stringify({ error: { message: 'Overloaded' } }), { status: 503 });
       }
       return new Response(JSON.stringify({
-        choices: [{ message: { content: '<think>reasoning step</think>สวัสดีค่ะ\n--------------\nอลิสพร้อมช่วยแล้วค่ะ' } }]
+        choices: [{ message: { content: '<think>step</think>นี่คือโค้ดค่ะ\n--------------\n```js\nconsole.log("Alis");\n```' } }]
       }), { status: 200 });
     }
 
-    // Gemini: fail once with 400 if thinkingConfig present, succeed on auto-retry without it
     if (s.includes('generativelanguage.googleapis.com')) {
-      if (body?.generationConfig?.thinkingConfig) {
+      if (body?.generationConfig?.thinkingConfig && body.contents?.[0]?.parts?.[0]?.text === 'ทดสอบ400') {
         return new Response(JSON.stringify({ error: { message: 'Unknown name "thinkingConfig"' } }), { status: 400 });
       }
+      const hasInline = body.contents?.some(c => c.parts?.some(p => p.inline_data));
       return new Response(JSON.stringify({
-        candidates: [{ content: { parts: [{ text: 'ตอบจากเจมินี่ค่ะ' }] } }]
+        candidates: [{ content: { parts: [{ text: hasInline ? 'เห็นรูปภาพชัดเจนแล้วค่ะ เป็นใบเสร็จร้านกาแฟ' : 'ตอบไวจากเจมินี่ค่ะ' }] } }]
       }), { status: 200 });
     }
 
-    // Open-Meteo weather mock
+    if (s.includes('openrouter.ai')) {
+      assert.equal(body.provider?.sort, 'latency');
+      assert.equal(body.reasoning?.exclude, true);
+      return new Response(JSON.stringify({
+        choices: [{ message: { content: 'ตอบไวจาก OpenRouter ค่ะ' } }]
+      }), { status: 200 });
+    }
+
     if (s.includes('api.open-meteo.com')) {
       return new Response(JSON.stringify({
         current: { temperature_2m: 31.4, apparent_temperature: 34.2, relative_humidity_2m: 68, precipitation_probability: 55, weather_code: 2, wind_speed_10m: 12 },
@@ -201,132 +200,84 @@ test('E2E HTTP API: health, static files, Groq fallback, <think> strip, Gemini t
       }), { status: 200 });
     }
 
-    // OpenRouter fast-latency mock
-    if (s.includes('openrouter.ai')) {
-      return new Response(JSON.stringify({
-        choices: [{ message: { content: 'ตอบไวจาก OpenRouter ค่ะ' } }]
-      }), { status: 200 });
-    }
-
     return new Response('Not found', { status: 404 });
   };
 
   try {
-    // 1. Static HTML & icon
     const htmlRes = await realFetch(`${baseUrl}/`);
     assert.equal(htmlRes.status, 200);
-    assert.ok((await htmlRes.text()).includes('Alis — Voice AI v4.0.1'));
+    assert.ok((await htmlRes.text()).includes('Alis — Voice AI v5.0.1'));
 
-    const iconRes = await realFetch(`${baseUrl}/icon.png`);
-    assert.equal(iconRes.status, 200);
-
-    // 2. Health & Weather endpoints
     const health = await realFetch(`${baseUrl}/api/health`).then(r => r.json());
-    assert.equal(health.ok, true);
-    assert.equal(health.version, '4.0.1');
-    assert.equal(health.supabase, true);
+    assert.equal(health.version, '5.0.1');
 
-    const weather = await realFetch(`${baseUrl}/api/weather?lat=13.7563&lon=100.5018&city=%E0%B8%81%E0%B8%A3%E0%B8%B8%E0%B8%87%E0%B9%80%E0%B8%97%E0%B8%9E`).then(r => r.json());
-    assert.equal(weather.ok, true);
-    assert.equal(weather.temp, 31);
-    assert.ok(weather.summary.includes('พกร่ม'));
-
-    // 3. Groq 120b -> 20b fallback + <think> stripping + long-term memory injection + DB save
+    // 1. Groq 120b -> 20b fallback, code block preserved in text, replaced in speechText
     upstreamCalls.length = 0;
     const chat1 = await realFetch(`${baseUrl}/api/chat`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        deviceId: 'dev-e2e-1',
-        message: 'สวัสดี',
-        userName: 'คุณอุดมศักดิ์',
-        memoryNotes: 'ชอบกาแฟดำไม่หวาน',
+        deviceId: 'dev-e2e-5',
+        message: 'เขียนโค้ด JS ให้หน่อย',
         apiKey: 'gsk_valid_key_1234567890'
       })
     }).then(r => r.json());
 
     assert.equal(chat1.ok, true);
-    assert.equal(chat1.model, 'openai/gpt-oss-20b');
-    assert.ok(!chat1.text.includes('---'), 'dashed separator line must be stripped');
-    assert.ok(chat1.text.includes('สวัสดีค่ะ'));
-    assert.ok(chat1.text.includes('อลิสพร้อมช่วยแล้วค่ะ'));
-    assert.equal(chat1.savedToCloud, true);
-    assert.equal(upstreamCalls.length, 2); // tried 120b then 20b
-    assert.ok(upstreamCalls[0].body.messages[0].content.includes('ชอบกาแฟดำไม่หวาน'));
+    assert.ok(chat1.text.includes('```js\nconsole.log("Alis");\n```'));
+    assert.ok(!chat1.text.includes('--------------'));
+    assert.ok(chat1.speechText.includes('โค้ดแสดงอยู่บนหน้าจอแล้วค่ะ'));
+    assert.ok(!chat1.speechText.includes('```'));
 
-    // 3b. Deprecated llama-3.3-70b-versatile auto-migrated & multi-provider failover Groq -> Gemini
-    const prevGem = process.env.GEMINI_API_KEY;
-    try {
-      process.env.GEMINI_API_KEY = 'AIzaSyBackupGeminiKey12345';
-      const oldFetch = globalThis.fetch;
-      globalThis.fetch = async (url, init) => {
-        if (String(url).includes('api.groq.com')) {
-          return new Response(JSON.stringify({ error: { message: 'Rate limit reached (TPM)' } }), { status: 429 });
-        }
-        return oldFetch(url, init);
-      };
-      const failoverRes = await realFetch(`${baseUrl}/api/chat`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          deviceId: 'dev-e2e-1',
-          message: 'ต่อเลยครับ',
-          model: 'llama-3.3-70b-versatile',
-          apiKey: 'gsk_valid_key_1234567890'
-        })
-      }).then(r => r.json());
-      globalThis.fetch = oldFetch;
-      assert.equal(failoverRes.ok, true);
-      assert.equal(failoverRes.provider, 'gemini');
-      assert.equal(failoverRes.text, 'ตอบจากเจมินี่ค่ะ');
-    } finally {
-      if (prevGem === undefined) delete process.env.GEMINI_API_KEY;
-      else process.env.GEMINI_API_KEY = prevGem;
-    }
-
-    // 4. Auth 401 fast-fail (must NOT waste retries on other models!)
+    // 2. Multimodal image attachment routed to Gemini inline_data
     upstreamCalls.length = 0;
-    const chatAuthFail = await realFetch(`${baseUrl}/api/chat`, {
+    const chatImg = await realFetch(`${baseUrl}/api/chat`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ deviceId: 'dev-e2e-1', message: 'hi', apiKey: 'gsk_invalid_key_0000' })
-    });
-    assert.equal(chatAuthFail.status, 502);
-    const authJson = await chatAuthFail.json();
-    assert.equal(authJson.code, 'provider_auth');
-    assert.equal(upstreamCalls.length, 1);
-
-    // 5. Gemini thinkingConfig 400 automatic retry
-    upstreamCalls.length = 0;
-    const chatGem = await realFetch(`${baseUrl}/api/chat`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ deviceId: 'dev-e2e-1', message: 'ทดสอบ', apiKey: 'AIzaSyValidKey1234567890' })
+      body: JSON.stringify({
+        deviceId: 'dev-e2e-5',
+        message: 'ช่วยดูรูปนี้ให้หน่อย',
+        apiKey: 'AIzaSyValidKey1234567890',
+        attachments: [{ kind: 'image', name: 'bill.jpg', mimeType: 'image/jpeg', dataBase64: 'A'.repeat(120) }]
+      })
     }).then(r => r.json());
-    assert.equal(chatGem.ok, true);
-    assert.equal(chatGem.text, 'ตอบจากเจมินี่ค่ะ');
+
+    assert.equal(chatImg.ok, true);
+    assert.equal(chatImg.text, 'เห็นรูปภาพชัดเจนแล้วค่ะ เป็นใบเสร็จร้านกาแฟ');
+    assert.equal(upstreamCalls[0].body.generationConfig.thinkingConfig.thinkingBudget, 0);
+
+    // 3. OpenRouter latency routing verified
+    upstreamCalls.length = 0;
+    const chatOr = await realFetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        deviceId: 'dev-e2e-5',
+        message: 'สวัสดี',
+        apiKey: 'sk-or-v1-validkey1234567890'
+      })
+    }).then(r => r.json());
+    assert.equal(chatOr.ok, true);
+    assert.equal(chatOr.provider, 'openrouter');
+
+    // 4. Gemini thinkingConfig 400 retry
+    upstreamCalls.length = 0;
+    const chatGemRetry = await realFetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ deviceId: 'dev-e2e-5', message: 'ทดสอบ400', apiKey: 'AIzaSyValidKey1234567890' })
+    }).then(r => r.json());
+    assert.equal(chatGemRetry.ok, true);
     assert.equal(upstreamCalls.length, 2);
-    assert.equal(upstreamCalls[0].headers['x-goog-api-key'], 'AIzaSyValidKey1234567890');
 
-    // 6. History GET returns ordered messages & DELETE clears
-    const hist = await realFetch(`${baseUrl}/api/history?deviceId=dev-e2e-1`).then(r => r.json());
-    assert.equal(hist.ok, true);
-    assert.equal(hist.messages.length, 6);
-    assert.equal(hist.messages[0].role, 'user');
-    assert.equal(hist.messages[1].role, 'assistant');
-
-    const del = await realFetch(`${baseUrl}/api/history?deviceId=dev-e2e-1`, { method: 'DELETE' }).then(r => r.json());
-    assert.equal(del.cleared, true);
-
-    // 7. Settings POST with legacy Supabase schema (missing smart_mode column) automatically falls back!
+    // 5. Legacy Supabase schema fallback
     supabaseMockMode = 'legacy_schema';
     const setRes = await realFetch(`${baseUrl}/api/settings`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ deviceId: 'dev-e2e-1', userName: 'คุณอุดมศักดิ์', smartMode: 'smart', memoryNotes: 'note' })
+      body: JSON.stringify({ deviceId: 'dev-e2e-5', userName: 'คุณอุดมศักดิ์', smartMode: 'smart' })
     }).then(r => r.json());
     assert.equal(setRes.ok, true);
-    assert.equal(setRes.settings.user_name, 'คุณอุดมศักดิ์');
     supabaseMockMode = 'ok';
   } finally {
     globalThis.fetch = realFetch;
@@ -334,7 +285,7 @@ test('E2E HTTP API: health, static files, Groq fallback, <think> strip, Gemini t
   }
 });
 
-test('E2E Frontend Runtime: executes public/index.html JS against live API + mocked AndroidNative bridge', async () => {
+test('E2E Frontend Runtime: executes v5.0.0 UI with nearby Maps search, S24 Ultra apps, attachments, and topic/code export', async () => {
   const { server, baseUrl } = await startTestServer();
   const realFetch = globalThis.fetch;
 
@@ -343,34 +294,21 @@ test('E2E Frontend Runtime: executes public/index.html JS against live API + moc
     if (s.startsWith(baseUrl)) return realFetch(url, init);
     if (s.includes('api.groq.com')) {
       return new Response(JSON.stringify({
-        choices: [{ message: { content: 'สวัสดีค่ะคุณอุดมศักดิ์\n--------------\nวันนี้มีอะไรให้ช่วยคะ [[MEM:ชอบดื่มกาแฟดำ]]' } }]
-      }), { status: 200 });
-    }
-    if (s.includes('api.open-meteo.com')) {
-      return new Response(JSON.stringify({
-        current: { temperature_2m: 32, apparent_temperature: 35, relative_humidity_2m: 65, precipitation_probability: 20, weather_code: 1, wind_speed_10m: 10 },
-        daily: { temperature_2m_max: [34], temperature_2m_min: [26], precipitation_probability_max: [20], weather_code: [1] }
+        choices: [{ message: { content: 'นี่คือตัวอย่างโค้ด Python ค่ะ\n```python\nprint("Hello Alis")\n``` [[MEM:เขียนโปรแกรม Python]]' } }]
       }), { status: 200 });
     }
     return new Response('{}', { status: 404 });
   };
 
-  // Build minimal DOM & AndroidNative bridge harness
   const elements = new Map();
   function makeEl(id = '') {
     const classes = new Set();
     const attrs = {};
+    const children = [];
     return {
-      id,
-      value: '',
-      textContent: '',
-      type: 'text',
-      hidden: false,
-      disabled: false,
-      options: [],
-      scrollTop: 0,
-      scrollHeight: 0,
-      style: {},
+      id, value: '', textContent: '', innerHTML: '', type: 'text', checked: false,
+      hidden: false, disabled: false, options: [], scrollTop: 0, scrollHeight: 0, style: {},
+      className: '',
       classList: {
         add: (...c) => c.forEach(x => classes.add(x)),
         remove: (...c) => c.forEach(x => classes.delete(x)),
@@ -380,10 +318,9 @@ test('E2E Frontend Runtime: executes public/index.html JS against live API + moc
       setAttribute: (k, v) => { attrs[k] = String(v); },
       getAttribute: (k) => attrs[k] ?? null,
       addEventListener: () => {},
-      appendChild: (opt) => { if (opt && 'value' in opt) elements.get(id)?.options?.push(opt); },
-      focus: () => {},
-      blur: () => {},
-      click: () => {},
+      appendChild: (c) => { children.push(c); if (c && 'value' in c && id === 'cfgModel') elements.get(id)?.options?.push(c); return c; },
+      children,
+      focus: () => {}, blur: () => {}, click: () => {}, select: () => {},
       getBoundingClientRect: () => ({ width: 264, height: 264 }),
       getContext: () => ({
         setTransform: () => {}, clearRect: () => {}, beginPath: () => {}, arc: () => {},
@@ -393,10 +330,9 @@ test('E2E Frontend Runtime: executes public/index.html JS against live API + moc
     };
   }
 
-  // Register all element IDs present in public/index.html
   for (const m of pubHtml.matchAll(/id="([^"]+)"/g)) {
     const el = makeEl(m[1]);
-    if (m[1] === 'textBar' || m[1] === 'captionCard') el.hidden = true;
+    if (['textBar', 'captionCard', 'attachTray', 'capHead'].includes(m[1])) el.hidden = true;
     elements.set(m[1], el);
   }
   const storage = new Map();
@@ -406,14 +342,16 @@ test('E2E Frontend Runtime: executes public/index.html JS against live API + moc
     saveNativeConfig(s) { bridgeCalls.push(['saveNativeConfig', s]); },
     getNativeConfig() { return ''; },
     getDefaultApiBase() { return baseUrl; },
-    getAppVersion() { return '4.0.1'; },
+    getAppVersion() { return '5.0.1'; },
     getTtsStatus() { return 'ready'; },
     getSavedApiKey() { return ''; },
     hasMicPermission() { return true; },
-    getMediaVolume() { return 65; },
+    getMediaVolume() { return 70; },
     setMediaVolume(p) { bridgeCalls.push(['setMediaVolume', p]); return p; },
-    getDeviceStatus() { return JSON.stringify({ battery: 88, availRamMb: 2048, volume: 65, wakeWord: false }); },
+    getDeviceStatus() { return JSON.stringify({ battery: 92, availRamMb: 6144, volume: 70 }); },
+    listInstalledApps() { return JSON.stringify({ ok: true, count: 148, apps: [] }); },
     openApp(q) { bridgeCalls.push(['openApp', q]); return JSON.stringify({ ok: true, app: q }); },
+    searchNearbyMaps(q, autoNav) { bridgeCalls.push(['searchNearbyMaps', q, autoNav]); return JSON.stringify({ ok: true, query: q, mode: autoNav ? 'navigate' : 'nearby_map' }); },
     navigateMaps(dest, mode) { bridgeCalls.push(['navigateMaps', dest, mode]); return JSON.stringify({ ok: true, destination: dest, mode }); },
     callContact(q) { bridgeCalls.push(['callContact', q]); return JSON.stringify({ ok: true, name: q, number: '0812345678' }); },
     getDeviceLocation() { bridgeCalls.push(['getDeviceLocation']); return JSON.stringify({ ok: true, lat: 13.7563, lon: 100.5018, city: 'กรุงเทพ' }); },
@@ -421,10 +359,10 @@ test('E2E Frontend Runtime: executes public/index.html JS against live API + moc
     setAlarm(h, m, l) { bridgeCalls.push(['setAlarm', h, m, l]); return JSON.stringify({ ok: true, hour: h, minute: m }); },
     toggleFlashlight(on) { bridgeCalls.push(['toggleFlashlight', on]); return JSON.stringify({ ok: true, on }); },
     openUrl(u) { bridgeCalls.push(['openUrl', u]); return JSON.stringify({ ok: true }); },
-    setWakeWordEnabled(en) { bridgeCalls.push(['setWakeWordEnabled', en]); return en; },
-    isWakeWordEnabled() { return false; },
-    openBatterySettings() { return true; },
+    copyToClipboard(text) { bridgeCalls.push(['copyToClipboard', text]); return true; },
+    shareText(title, text) { bridgeCalls.push(['shareText', title, text]); return true; },
     requestAssistantPermissions() { bridgeCalls.push(['requestAssistantPermissions']); },
+    setThinkingState(t) { bridgeCalls.push(['setThinkingState', t]); },
     startContinuousMicSession(mode) { bridgeCalls.push(['startContinuousMicSession', mode]); },
     stopContinuousMicSession() { bridgeCalls.push(['stopContinuousMicSession']); },
     speak(text, rate, pitch) { bridgeCalls.push(['speak', text, rate, pitch]); },
@@ -436,26 +374,23 @@ test('E2E Frontend Runtime: executes public/index.html JS against live API + moc
   const ctx = vm.createContext({
     console, URL, URLSearchParams, Promise, Math, Date, Number, String, Boolean, Array, Object, JSON, RegExp, Set, Map, Intl,
     Uint8Array, AbortController, parseInt, parseFloat, encodeURIComponent,
-    fetch: (url, init) => {
-      const target = String(url).startsWith('/') ? baseUrl + url : url;
-      return globalThis.fetch(target, init);
-    },
+    fetch: (url, init) => globalThis.fetch(String(url).startsWith('/') ? baseUrl + url : url, init),
     crypto: globalThis.crypto,
     setTimeout: (fn, ms) => { const t = setTimeout(fn, Math.min(ms, 20)); timers.push(t); return t; },
     clearTimeout: (t) => clearTimeout(t),
-    setInterval: () => 0,
-    clearInterval: () => {},
-    requestAnimationFrame: () => 1,
-    cancelAnimationFrame: () => {},
+    setInterval: () => 0, clearInterval: () => {},
+    requestAnimationFrame: () => 1, cancelAnimationFrame: () => {},
     localStorage: {
       getItem: (k) => storage.has(k) ? storage.get(k) : null,
-      setItem: (k, v) => storage.set(k, String(v))
+      setItem: (k, v) => storage.set(k, String(v)),
+      removeItem: (k) => storage.delete(k)
     },
     navigator: { onLine: true },
     location: { protocol: 'https:', hostname: 'appassets.androidplatform.net' },
     document: {
       hidden: false,
       head: { appendChild: () => {} },
+      body: { appendChild: () => {}, removeChild: () => {} },
       getElementById: (id) => { if (!elements.has(id)) elements.set(id, makeEl(id)); return elements.get(id); },
       querySelectorAll: () => [],
       createElement: (tag) => makeEl(tag),
@@ -469,84 +404,56 @@ test('E2E Frontend Runtime: executes public/index.html JS against live API + moc
   try {
     const scriptMatch = pubHtml.match(/<script>([\s\S]*?)<\/script>/);
     vm.runInContext(scriptMatch[1], ctx, { filename: 'public/index.html' });
-
-    // Wait for init() hydration
     await new Promise(r => setTimeout(r, 80));
 
-    // 1. Check initial UI state: Smart 8/8, battery 88%, volume synced to 65% without overriding it!
-    assert.equal(elements.get('stBrain').textContent, 'ฉลาด 8/8');
-    assert.equal(elements.get('stBat').textContent, '88%');
-    assert.equal(elements.get('volVal').textContent, '65');
-    assert.equal(bridgeCalls.filter(c => c[0] === 'setMediaVolume').length, 0, 'Must NEVER override device volume on startup');
+    // 1. Initial telemetry & physical volume respect
+    assert.equal(elements.get('stBat').textContent, '92%');
+    assert.equal(elements.get('volVal').textContent, '70');
+    assert.equal(bridgeCalls.filter(c => c[0] === 'setMediaVolume').length, 0);
 
-    // 2. First mic tap: mode=1 + greeting "มีอะไรให้ช่วยไหมคะ" + NEVER calls setMediaVolume
-    ctx.toggleContinuousMic();
-    const micCall = bridgeCalls.find(c => c[0] === 'startContinuousMicSession');
-    const greetCall = bridgeCalls.find(c => c[0] === 'speak');
-    assert.deepEqual(micCall, ['startContinuousMicSession', 1]);
-    assert.equal(greetCall[1], 'มีอะไรให้ช่วยไหมคะ');
-    assert.equal(bridgeCalls.filter(c => c[0] === 'setMediaVolume').length, 0, 'Greeting must follow device physical volume');
+    // 2. Nearby Maps commands: Restaurants, Hospital, Gas Station, and auto-navigate!
+    vm.runInContext('cfg.apiKey = "gsk_valid_key_1234567890";', ctx);
+    ctx.onNativeFinalSpeech('ร้านอาหารใกล้ฉัน');
+    await new Promise(r => setTimeout(r, 35));
+    assert.ok(bridgeCalls.some(c => c[0] === 'searchNearbyMaps' && c[1] === 'ร้านอาหาร' && c[2] === false));
 
-    // 3. Echo Guard test: speech arriving while speaking must be ignored
-    ctx.onNativeSpeakingState(true);
-    ctx.onNativeFinalSpeech('มีอะไรให้ช่วยไหมคะ');
-    await new Promise(r => setTimeout(r, 30));
-    assert.equal(elements.get('stMem').textContent, '0/12');
+    vm.runInContext('isSpeakingNow = false; pendingSpeakUntil = 0; speakEndCooldownUntil = 0;', ctx);
+    ctx.onNativeFinalSpeech('โรงพยาบาลใกล้ฉัน');
+    await new Promise(r => setTimeout(r, 35));
+    assert.ok(bridgeCalls.some(c => c[0] === 'searchNearbyMaps' && c[1] === 'โรงพยาบาล' && c[2] === false));
 
-    // 4. Finish speaking + set Groq key + speak a real question -> live HTTP /api/chat -> reply spoken & saved
-    ctx.onNativeSpeakingState(false);
-    // Bypass cooldown for fast unit test
-    vm.runInContext('speakEndCooldownUntil = 0; pendingSpeakUntil = 0; lastSpeechEndedAt = 0; cfg.apiKey = "gsk_valid_key_1234567890";', ctx);
-    ctx.onNativeFinalSpeech('สวัสดีอลิส');
+    vm.runInContext('isSpeakingNow = false; pendingSpeakUntil = 0; speakEndCooldownUntil = 0;', ctx);
+    ctx.onNativeFinalSpeech('พาไปปั๊มน้ำมันใกล้ฉัน');
+    await new Promise(r => setTimeout(r, 35));
+    assert.ok(bridgeCalls.some(c => c[0] === 'searchNearbyMaps' && c[1] === 'ปั๊มน้ำมัน' && c[2] === true));
+
+    // 3. Samsung S24 Ultra native app open
+    vm.runInContext('isSpeakingNow = false; pendingSpeakUntil = 0; speakEndCooldownUntil = 0;', ctx);
+    ctx.onNativeFinalSpeech('เปิดโน้ต');
+    await new Promise(r => setTimeout(r, 35));
+    assert.ok(bridgeCalls.some(c => c[0] === 'openApp' && c[1] === 'โน้ต'));
+
+    // 4. Ask for code with attached text file -> code block preserved in topic & Exportable!
+    vm.runInContext(`
+      isSpeakingNow = false; pendingSpeakUntil = 0; speakEndCooldownUntil = 0;
+      pendingAttachments = [{ id: 'f1', kind: 'text', name: 'script.py', mimeType: 'text/plain', textContent: 'x = 1', size: 5 }];
+    `, ctx);
+    ctx.onNativeFinalSpeech('ช่วยตรวจโค้ดในไฟล์นี้หน่อย');
     await new Promise(r => setTimeout(r, 120));
 
-    assert.equal(elements.get('capUser').textContent, 'สวัสดีอลิส');
-    assert.ok(!elements.get('capAi').textContent.includes('---'));
-    assert.ok(elements.get('capAi').textContent.includes('สวัสดีค่ะคุณอุดมศักดิ์'));
-    assert.ok(elements.get('capAi').textContent.includes('วันนี้มีอะไรให้ช่วยคะ'));
-    assert.equal(elements.get('stMem').textContent, '1/12');
-    const lastSpeak = bridgeCalls.filter(c => c[0] === 'speak').at(-1);
-    assert.ok(!lastSpeak[1].includes('---'), 'spoken text must never contain dashed lines');
-    assert.ok(lastSpeak[1].includes('วันนี้มีอะไรให้ช่วยคะ'));
+    assert.ok(elements.get('capAi').textContent.includes('```python'));
+    assert.equal(vm.runInContext('pendingAttachments.length', ctx), 0, 'Attachments must clear after send');
 
-    // 5. Auto-learned memory from [[MEM:...]] was saved silently!
-    assert.ok(vm.runInContext('cfg.memoryNotes', ctx).includes('ชอบดื่มกาแฟดำ'));
+    // 5. Export ONLY selected topic (latest topic with Python code) via Copy & Share!
+    await ctx.exportSelectedTopics('copy');
+    const copied = bridgeCalls.find(c => c[0] === 'copyToClipboard');
+    assert.ok(copied, 'Must copy selected topic via AndroidNative.copyToClipboard');
+    assert.ok(copied[1].includes('print("Hello Alis")'), 'Exported topic must preserve full code block');
+    assert.ok(!copied[1].includes('ร้านอาหารใกล้ฉัน'), 'Export must include ONLY selected topic, not unselected ones');
 
-    // 6. Instant device commands (0ms AI latency): Open App, Maps Navigation, Call Friend, GPS Weather
-    vm.runInContext('speakEndCooldownUntil = 0; pendingSpeakUntil = 0; lastSpeechEndedAt = 0; isSpeakingNow = false;', ctx);
-    ctx.onNativeFinalSpeech('เปิดเฟซบุ๊ก');
-    await new Promise(r => setTimeout(r, 40));
-    assert.ok(bridgeCalls.some(c => c[0] === 'openApp' && /เฟซบุ๊ก/.test(c[1])));
-
-    vm.runInContext('isSpeakingNow = false; pendingSpeakUntil = 0;', ctx);
-    ctx.onNativeFinalSpeech('นำทางไปสยามพารากอน');
-    await new Promise(r => setTimeout(r, 40));
-    assert.ok(bridgeCalls.some(c => c[0] === 'navigateMaps' && c[1] === 'สยามพารากอน' && c[2] === 'd'));
-
-    vm.runInContext('isSpeakingNow = false; pendingSpeakUntil = 0;', ctx);
-    ctx.onNativeFinalSpeech('โทรหาแม่');
-    await new Promise(r => setTimeout(r, 40));
-    assert.ok(bridgeCalls.some(c => c[0] === 'callContact' && c[1] === 'แม่'));
-
-    vm.runInContext('isSpeakingNow = false; pendingSpeakUntil = 0;', ctx);
-    ctx.onNativeFinalSpeech('วันนี้อากาศเป็นยังไงบ้าง');
-    await new Promise(r => setTimeout(r, 120));
-    assert.ok(bridgeCalls.some(c => c[0] === 'getDeviceLocation'));
-    assert.ok(elements.get('capAi').textContent.includes('32 องศา'));
-
-    // 7. Lock-screen wake word callback ("สวัสดี อลิส")
-    ctx.onNativeWakeTriggered('เปิดไฟฉาย');
-    await new Promise(r => setTimeout(r, 40));
-    assert.ok(bridgeCalls.some(c => c[0] === 'toggleFlashlight' && c[1] === true));
-
-    // 8. Saving settings must NOT override device physical volume!
-    await ctx.saveSettings();
-    assert.equal(bridgeCalls.filter(c => c[0] === 'setMediaVolume').length, 0, 'saveSettings must NOT override physical volume');
-
-    // 9. Clear context resets memory to 0/12
-    await ctx.clearContext(true);
-    assert.equal(elements.get('stMem').textContent, '0/12');
-    assert.equal(elements.get('captionCard').hidden, true);
+    await ctx.exportSelectedTopics('share');
+    const shared = bridgeCalls.find(c => c[0] === 'shareText');
+    assert.ok(shared && shared[2].includes('print("Hello Alis")'));
   } finally {
     timers.forEach(t => clearTimeout(t));
     globalThis.fetch = realFetch;

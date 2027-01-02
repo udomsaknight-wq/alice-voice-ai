@@ -41,7 +41,7 @@ export default async function handler(req, res) {
     const extendedPayload = {
       ...basePayload,
       smart_mode: body.smartMode === 'fast' ? 'fast' : 'smart',
-      voice_boost: body.voiceBoost !== false,
+      voice_boost: body.voiceBoost === true,
       memory_notes: String(body.memoryNotes ?? '').trim().slice(0, 1500)
     };
 
