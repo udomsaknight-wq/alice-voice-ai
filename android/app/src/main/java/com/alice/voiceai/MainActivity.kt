@@ -3,6 +3,7 @@ package com.alice.voiceai
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.ActivityManager
+import android.app.NotificationManager
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -118,7 +119,9 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private var ttsPendingStartRunnable: Runnable? = null
     private var ttsWatchdogRunnable: Runnable? = null
     private var micReadyWatchdogRunnable: Runnable? = null
-    private var beepUnmuteRunnable: Runnable? = null
+    private var delayedUnmuteRunnable: Runnable? = null
+    private var pendingStartListenRunnable: Runnable? = null
+    private var thinkingWatchdogRunnable: Runnable? = null
     private val prefs by lazy { getSharedPreferences("alis_native_prefs", Context.MODE_PRIVATE) }
 
     private val vercelUrl: String by lazy { BuildConfig.VERCEL_APP_URL.trim().trimEnd('/') }
@@ -133,11 +136,13 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         private const val LOCAL_ASSET_ORIGIN = "https://appassets.androidplatform.net"
         private const val LOCAL_ASSET_URL = "$LOCAL_ASSET_ORIGIN/assets/index.html"
         private const val ECHO_RESUME_DELAY_MS = 480L
-        private const val MIC_RELEASE_SETTLE_MS = 150L
+        private const val MIC_RELEASE_SETTLE_MS = 160L
         private const val MIC_READY_WATCHDOG_MS = 6000L
-        private const val BEEP_MUTE_WINDOW_MS = 450L // ปิดเสียงติ๊งเฉพาะช่วง 450ms ตอนเริ่มฟังแล้วคืนเสียงทันที ป้องกันเครื่องเสียงค้างเงียบ
+        private const val MUTE_SETTLE_BEFORE_START_MS = 65L  // รอ AudioFlinger ปิดเสียง 65ms ก่อนเริ่มฟัง (กันเสียงติ๊งแรกหลุด)
+        private const val UNMUTE_AFTER_CANCEL_MS = 340L      // รอเสียงจบไมค์หายสนิทก่อนคืนเสียง (กันเสียงต่องตอนหยุด/หมดเวลา)
         private const val LOUDNESS_BOOST_MB = 500
         private const val MAX_SILENT_TIMEOUTS = 12
+        private const val THINKING_WATCHDOG_MS = 40_000L
     }
 
     private fun extractOrigin(url: String): String {
@@ -178,18 +183,33 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             .build()
     }
 
-    private fun muteMicBeepStreams() {
-        val am = audioManager ?: return
-        if (isTtsSpeaking) return
-        val userAdjustingVolume = (System.currentTimeMillis() - lastUserVolumeKeyAt) < 3000L
+    private fun canSafelyMuteNotificationStream(am: AudioManager): Boolean {
+        return try {
+            if (am.ringerMode != AudioManager.RINGER_MODE_NORMAL) return false
+            val nm = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+            nm == null || nm.currentInterruptionFilter == NotificationManager.INTERRUPTION_FILTER_ALL
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    /** ปิดเสียงติ๊งไมค์ตลอดช่วงการฟังต่อเนื่อง (คืนค่า true ถ้าเพิ่งปิดเสียงใหม่เพื่อให้รอ AudioFlinger 65ms) */
+    private fun muteMicBeepStreams(): Boolean {
+        cancelDelayedUnmute()
+        val am = audioManager ?: return false
+        if (isTtsSpeaking) return false
+        val userAdjustingVolume = (System.currentTimeMillis() - lastUserVolumeKeyAt) < 3500L
+        var newlyMuted = false
         synchronized(audioLock) {
             if (!userAdjustingVolume && AudioManager.STREAM_MUSIC !in mutedByUsStreams) {
                 lastKnownMediaVolumePct = readRawMediaVolumePercent()
             }
-            // ไม่ยุ่งกับ STREAM_NOTIFICATION เพื่อป้องกัน conflict กับโหมดสั่น/DND บน Samsung One UI
             val streams = mutableListOf<Int>()
             if (!userAdjustingVolume) streams.add(AudioManager.STREAM_MUSIC)
             streams.add(AudioManager.STREAM_SYSTEM)
+            if (canSafelyMuteNotificationStream(am)) {
+                streams.add(AudioManager.STREAM_NOTIFICATION)
+            }
 
             for (stream in streams) {
                 if (stream in mutedByUsStreams) continue
@@ -197,15 +217,28 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                     if (!am.isStreamMute(stream)) {
                         am.adjustStreamVolume(stream, AudioManager.ADJUST_MUTE, 0)
                         mutedByUsStreams.add(stream)
+                        newlyMuted = true
                     }
                 } catch (_: Exception) {}
             }
         }
-        // คืนเสียงอัตโนมัติหลัง 450ms ทันทีที่พ้นเสียงติ๊ง (ป้องกันเครื่องค้างเงียบหากปัดปิดแอป)
-        beepUnmuteRunnable?.let { mainHandler.removeCallbacks(it) }
-        val r = Runnable { unmuteMicBeepStreams() }
-        beepUnmuteRunnable = r
-        mainHandler.postDelayed(r, BEEP_MUTE_WINDOW_MS)
+        return newlyMuted
+    }
+
+    private fun cancelDelayedUnmute() {
+        delayedUnmuteRunnable?.let { mainHandler.removeCallbacks(it) }
+        delayedUnmuteRunnable = null
+    }
+
+    private fun scheduleDelayedUnmute(delayMs: Long = UNMUTE_AFTER_CANCEL_MS) {
+        cancelDelayedUnmute()
+        val r = Runnable {
+            if (!isMicActivelyListening && (!continuousListening || isAiThinking || !isAppInForeground)) {
+                unmuteMicBeepStreams()
+            }
+        }
+        delayedUnmuteRunnable = r
+        mainHandler.postDelayed(r, delayMs)
     }
 
     private fun unmuteMediaStreamOnly() {
@@ -221,8 +254,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     }
 
     private fun unmuteMicBeepStreams() {
-        beepUnmuteRunnable?.let { mainHandler.removeCallbacks(it) }
-        beepUnmuteRunnable = null
+        cancelDelayedUnmute()
         val am = audioManager ?: return
         synchronized(audioLock) {
             if (mutedByUsStreams.isEmpty()) return
@@ -561,6 +593,12 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         updateKeepScreenOn()
     }
 
+    override fun onStop() {
+        super.onStop()
+        // ด่านสำรอง: คืนเสียงลำโพง/ระบบเสมอเมื่อแอปถูกสลับออกหรือกำลังปัดปิด
+        unmuteMicBeepStreams()
+    }
+
     override fun onInit(status: Int) {
         if (status != TextToSpeech.SUCCESS) {
             ttsReady = false
@@ -782,8 +820,14 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         micReadyWatchdogRunnable = null
     }
 
+    private fun cancelPendingStartListen() {
+        pendingStartListenRunnable?.let { micHandler.removeCallbacks(it) }
+        pendingStartListenRunnable = null
+    }
+
     private fun destroySpeechRecognizer() {
         cancelMicWatchdog()
+        cancelPendingStartListen()
         isMicActivelyListening = false
         try { speechRecognizer?.destroy() } catch (_: Exception) {}
         speechRecognizer = null
@@ -791,6 +835,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     private fun pauseMicInternal() {
         cancelMicWatchdog()
+        cancelPendingStartListen()
         micHandler.removeCallbacksAndMessages(null)
         isMicActivelyListening = false
         try {
@@ -824,7 +869,6 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                         setRecognitionListener(object : RecognitionListener {
                             override fun onReadyForSpeech(params: Bundle?) {
                                 cancelMicWatchdog()
-                                unmuteMicBeepStreams()
                                 isMicActivelyListening = true
                                 consecutiveMicErrors = 0
                                 clientBusyErrors = 0
@@ -841,7 +885,6 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                             }
                             override fun onError(error: Int) {
                                 cancelMicWatchdog()
-                                unmuteMicBeepStreams()
                                 isMicActivelyListening = false
                                 notifyJs("window.onNativeMicLevel && window.onNativeMicLevel(0)")
                                 if (!continuousListening || !isAppInForeground || isAiThinking) return
@@ -867,7 +910,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                                             notifyJs("window.onNativeMicSessionEnded && window.onNativeMicSessionEnded('idle')")
                                             return
                                         }
-                                        val delay = if (consecutiveSilentTimeouts <= 3) 320L else 800L
+                                        val delay = if (consecutiveSilentTimeouts <= 3) 480L else 1000L
                                         scheduleMicRestart(delay)
                                         return
                                     }
@@ -902,7 +945,6 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                             }
                             override fun onResults(results: Bundle?) {
                                 cancelMicWatchdog()
-                                unmuteMicBeepStreams()
                                 isMicActivelyListening = false
                                 consecutiveMicErrors = 0
                                 consecutiveSilentTimeouts = 0
@@ -911,11 +953,9 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                                 val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.trim().orEmpty()
                                 if (text.isNotEmpty()) {
                                     notifyJs("window.onNativeFinalSpeech && window.onNativeFinalSpeech(${JSONObject.quote(text)})")
-                                    // รอให้ AI คิด/ตอบเสร็จก่อน (JS จะสั่ง setThinkingState(false) หรือ speak() เอง)
-                                    // แต่ใส่ fallback เผื่อข้อความถูกกรองเป็น echo แล้วไม่เข้าคิด
                                     scheduleMicRestart(1600L)
                                 } else if (continuousListening && isAppInForeground && !isAiThinking && !(echoGuardEnabled && isTtsSpeaking)) {
-                                    scheduleMicRestart(240L)
+                                    scheduleMicRestart(300L)
                                 }
                             }
                             override fun onPartialResults(partialResults: Bundle?) {
@@ -942,27 +982,37 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE, "th-TH")
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
                 putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
-                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 15000L)
-                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2200L)
-                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1800L)
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 15000)
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2800)
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 2200)
             }
-            try {
-                muteMicBeepStreams()
-                isMicActivelyListening = true
-                speechRecognizer?.startListening(intent)
-                cancelMicWatchdog()
-                val wd = Runnable {
-                    if (continuousListening && isAppInForeground && isMicActivelyListening && !(echoGuardEnabled && isTtsSpeaking)) {
-                        destroySpeechRecognizer()
-                        scheduleMicRestart(450L)
+            val launchRecognizer = Runnable {
+                if (!continuousListening || !isAppInForeground || isAiThinking || (echoGuardEnabled && isTtsSpeaking)) return@Runnable
+                try {
+                    isMicActivelyListening = true
+                    speechRecognizer?.startListening(intent)
+                    cancelMicWatchdog()
+                    val wd = Runnable {
+                        if (continuousListening && isAppInForeground && isMicActivelyListening && !isAiThinking && !(echoGuardEnabled && isTtsSpeaking)) {
+                            destroySpeechRecognizer()
+                            scheduleMicRestart(450L)
+                        }
                     }
+                    micReadyWatchdogRunnable = wd
+                    micHandler.postDelayed(wd, MIC_READY_WATCHDOG_MS)
+                } catch (_: Exception) {
+                    isMicActivelyListening = false
+                    destroySpeechRecognizer()
+                    scheduleMicRestart(600L)
                 }
-                micReadyWatchdogRunnable = wd
-                micHandler.postDelayed(wd, MIC_READY_WATCHDOG_MS)
-            } catch (_: Exception) {
-                isMicActivelyListening = false
-                destroySpeechRecognizer()
-                scheduleMicRestart(600L)
+            }
+            val newlyMuted = muteMicBeepStreams()
+            cancelPendingStartListen()
+            if (newlyMuted) {
+                pendingStartListenRunnable = launchRecognizer
+                micHandler.postDelayed(launchRecognizer, MUTE_SETTLE_BEFORE_START_MS)
+            } else {
+                launchRecognizer.run()
             }
         }
     }
@@ -975,7 +1025,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         updateKeepScreenOn()
         mainHandler.post {
             pauseMicInternal()
-            unmuteMicBeepStreams()
+            // รอเสียงจบไมค์ 340ms ให้เงียบสนิทก่อนคืนเสียง (ไม่ให้เสียงต่องหลุดออกลำโพง)
+            scheduleDelayedUnmute(UNMUTE_AFTER_CANCEL_MS)
         }
     }
 
@@ -1210,6 +1261,9 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     perms.add(Manifest.permission.READ_MEDIA_IMAGES)
                 }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    perms.add(Manifest.permission.READ_MEDIA_IMAGES)
+                }
                 val missing = perms.filter {
                     ContextCompat.checkSelfPermission(this@MainActivity, it) != PackageManager.PERMISSION_GRANTED
                 }
@@ -1228,11 +1282,22 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         fun setThinkingState(thinking: Boolean) {
             isAiThinking = thinking
             mainHandler.post {
+                thinkingWatchdogRunnable?.let { mainHandler.removeCallbacks(it) }
+                thinkingWatchdogRunnable = null
                 if (thinking) {
-                    // พักไมค์ระหว่างรอ AI คิด เพื่อไม่ให้รีสตาร์ทไมค์รบกวนและไม่ชนตอนเริ่มพูด TTS
+                    // กันสถานะ "กำลังคิด" ค้างถาวรหาก JS เกิด error กลางทาง: ปลดล็อกอัตโนมัติหลัง 40 วินาที
+                    val wd = Runnable {
+                        if (isAiThinking) {
+                            isAiThinking = false
+                            if (continuousListening && isAppInForeground && !isTtsSpeaking) scheduleMicRestart(300L)
+                        }
+                    }
+                    thinkingWatchdogRunnable = wd
+                    mainHandler.postDelayed(wd, THINKING_WATCHDOG_MS)
+                    // พักไมค์ระหว่างรอ AI คิด และคงปิดเสียงติ๊งไว้ 340ms เพื่อไม่ให้เสียง cancel ดังออกลำโพง
                     pauseMicInternal()
-                    unmuteMicBeepStreams()
-                } else if (continuousListening && isAppInForeground && !isTtsSpeaking) {
+                    scheduleDelayedUnmute(UNMUTE_AFTER_CANCEL_MS)
+                } else if (continuousListening && isAppInForeground && !isTtsSpeaking && pendingSpeakWhenReady == null) {
                     scheduleMicRestart(350L)
                 }
             }

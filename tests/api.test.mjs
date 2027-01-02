@@ -181,6 +181,10 @@ test('CORS, timing-safe token, and helpers work safely', () => {
     const r2 = createMockRes();
     setCorsHeaders({ headers: { origin: 'https://evil.example' } }, r2);
     assert.equal(r2.result.headers['access-control-allow-origin'], undefined);
+    // APK โหลด UI จาก Local Assets จึงต้องถูกอนุญาตเสมอแม้ ALLOWED_ORIGIN ไม่ได้ใส่ไว้
+    const r3 = createMockRes();
+    setCorsHeaders({ headers: { origin: 'https://appassets.androidplatform.net' } }, r3);
+    assert.equal(r3.result.headers['access-control-allow-origin'], 'https://appassets.androidplatform.net');
 
     process.env.APP_SECRET_TOKEN = 'secret-500';
     assert.equal(checkAppToken({ headers: { 'x-alice-token': 'secret-500' } }), true);
@@ -208,7 +212,7 @@ test('API handlers validate methods, version 5.0.0, and empty inputs', async () 
   const rHealth = createMockRes();
   await healthHandler({ method: 'GET', headers: {} }, rHealth);
   assert.equal(rHealth.result.statusCode, 200);
-  assert.equal(rHealth.result.body.version, '5.0.1');
+  assert.equal(rHealth.result.body.version, '5.0.4');
 
   const rEmpty = createMockRes();
   await chatHandler({ method: 'POST', headers: {}, body: { message: '   ' } }, rEmpty);
@@ -279,7 +283,14 @@ test('v5.0.0 Architecture Check: WakeWord 100% removed, S24 Ultra all-app access
   assert.ok(devKt.includes('fun searchNearbyMaps('), 'DeviceController.kt must support nearby Maps search');
   assert.ok(kt.includes('onRenderProcessGone'), 'MainActivity.kt must recover from WebView renderer crash');
   assert.ok(kt.includes('micReadyWatchdogRunnable'), 'MainActivity.kt must include mic hang watchdog');
-  assert.ok(kt.includes('BEEP_MUTE_WINDOW_MS'), 'MainActivity.kt must auto-unmute streams after brief beep window');
+  assert.ok(kt.includes('MUTE_SETTLE_BEFORE_START_MS'), 'MainActivity.kt must settle AudioFlinger mute before starting recognizer');
+  assert.ok(kt.includes('UNMUTE_AFTER_CANCEL_MS'), 'MainActivity.kt must keep beep silenced across cancel/stop chime');
+  assert.ok(kt.includes('canSafelyMuteNotificationStream'), 'MainActivity.kt must safely mute notification chime on Samsung One UI');
+  assert.ok(!kt.includes('BEEP_MUTE_WINDOW_MS'), 'MainActivity.kt must NOT prematurely unmute mid-listening (causes repeated beeps)');
+  assert.ok(kt.includes('override fun onStop()'), 'MainActivity.kt must unmute cleanly in onStop');
+  assert.ok(kt.includes('EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 15000)'), 'RecognizerIntent timeout extras MUST be Int, not Long (prevents ClassCastException)');
+  assert.ok(kt.includes('THINKING_WATCHDOG_MS'), 'MainActivity.kt must auto-release a stuck thinking state');
+  assert.ok(!manifest.includes('READ_MEDIA_IMAGES'), 'Manifest must not request broad media permission (document picker needs none)');
   assert.ok(kt.includes('isOpeningFileChooser'), 'MainActivity.kt must preserve mic across file chooser sheet');
   assert.ok(kt.includes('webView.loadUrl(LOCAL_ASSET_URL)'), 'MainActivity.kt must boot instantaneously from local assets');
   assert.ok(devKt.includes('appsCacheLock'), 'DeviceController.kt must synchronize app cache scans');

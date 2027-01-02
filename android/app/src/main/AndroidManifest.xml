@@ -13,9 +13,7 @@
     <uses-permission android:name="android.permission.CALL_PHONE" />
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
 
-    <!-- แนบรูปภาพและไฟล์ (รองรับ Android 13-16 Samsung S24 Ultra และรุ่นเก่ากว่า) -->
-    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
-    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+    <!-- แนบรูปภาพและไฟล์ใช้ตัวเลือกไฟล์ของระบบ (ACTION_OPEN_DOCUMENT) ไม่ต้องขอสิทธิ์อ่านรูป/ไฟล์ทั้งเครื่อง -->
 
     <!-- สิทธิ์เข้าถึงและเปิดทุกแอปที่ติดตั้งบนมือถือ (Samsung S24 Ultra / One UI) -->
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />

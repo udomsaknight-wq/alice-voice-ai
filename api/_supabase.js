@@ -1,9 +1,10 @@
 import { createClient } from '@supabase/supabase-js';
 import { timingSafeEqual } from 'node:crypto';
 
-export const APP_VERSION = '5.0.1';
+export const APP_VERSION = '5.0.4';
 
 let cachedClient = null;
+const APK_ASSET_ORIGIN = 'https://appassets.androidplatform.net';
 
 export function getSupabaseAdmin() {
   const url = (process.env.SUPABASE_URL || '').trim();
@@ -46,6 +47,8 @@ export function setCorsHeaders(req, res) {
   const reqOrigin = String(req?.headers?.origin || '');
   if (allowedOrigin) {
     const allowedList = allowedOrigin.split(',').map(s => s.trim().replace(/\/+$/, '')).filter(Boolean);
+    // แอป APK โหลด UI จาก Local Assets เสมอ จึงต้องอนุญาต origin นี้ไว้เสมอ (ไม่งั้น API ถูกบล็อกหากตั้ง ALLOWED_ORIGIN ไม่ครบ)
+    if (!allowedList.includes(APK_ASSET_ORIGIN)) allowedList.push(APK_ASSET_ORIGIN);
     if (allowedList.includes('*')) {
       res.setHeader('Access-Control-Allow-Origin', reqOrigin || '*');
     } else if (reqOrigin && allowedList.includes(reqOrigin)) {
