@@ -206,10 +206,10 @@ test('E2E HTTP API: v5.0.0 fast failover, Gemini multimodal image/PDF, OpenRoute
   try {
     const htmlRes = await realFetch(`${baseUrl}/`);
     assert.equal(htmlRes.status, 200);
-    assert.ok((await htmlRes.text()).includes('Alis — Voice AI v5.0.4'));
+    assert.ok((await htmlRes.text()).includes('Alis — Voice AI v5.0.5'));
 
     const health = await realFetch(`${baseUrl}/api/health`).then(r => r.json());
-    assert.equal(health.version, '5.0.4');
+    assert.equal(health.version, '5.0.5');
 
     // 1. Groq 120b -> 20b fallback, code block preserved in text, replaced in speechText
     upstreamCalls.length = 0;
@@ -342,7 +342,7 @@ test('E2E Frontend Runtime: executes v5.0.0 UI with nearby Maps search, S24 Ultr
     saveNativeConfig(s) { bridgeCalls.push(['saveNativeConfig', s]); },
     getNativeConfig() { return ''; },
     getDefaultApiBase() { return baseUrl; },
-    getAppVersion() { return '5.0.4'; },
+    getAppVersion() { return '5.0.5'; },
     getTtsStatus() { return 'ready'; },
     getSavedApiKey() { return ''; },
     hasMicPermission() { return true; },

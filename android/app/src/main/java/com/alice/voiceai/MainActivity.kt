@@ -82,6 +82,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private var speakSessionCounter = 0L
     private var activeLastUtteranceId: String? = null
     private var pendingSpeakWhenReady: Triple<String, Float, Float>? = null
+    private var lastPartialSpeech: String = ""
 
     // รองรับการแนบรูปภาพและไฟล์ขนาดใหญ่ใน WebView (Samsung Gallery / My Files / Google Drive)
     private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
@@ -904,6 +905,15 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                                     }
                                     SpeechRecognizer.ERROR_NO_MATCH,
                                     SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> {
+                                        // หากมีข้อความที่ฟังได้บางส่วนอยู่แล้ว ส่งให้ AI ตอบทันที ไม่ทิ้งคำพูดผู้ใช้
+                                        val fallbackPartial = lastPartialSpeech.trim()
+                                        lastPartialSpeech = ""
+                                        if (fallbackPartial.isNotEmpty()) {
+                                            consecutiveSilentTimeouts = 0
+                                            notifyJs("window.onNativeFinalSpeech && window.onNativeFinalSpeech(${JSONObject.quote(fallbackPartial)})")
+                                            scheduleMicRestart(1600L)
+                                            return
+                                        }
                                         consecutiveSilentTimeouts += 1
                                         if (consecutiveSilentTimeouts >= MAX_SILENT_TIMEOUTS) {
                                             stopListeningInternal()
@@ -950,7 +960,9 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                                 consecutiveSilentTimeouts = 0
                                 clientBusyErrors = 0
                                 notifyJs("window.onNativeMicLevel && window.onNativeMicLevel(0)")
-                                val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.trim().orEmpty()
+                                val finalText = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.trim().orEmpty()
+                                val text = finalText.ifEmpty { lastPartialSpeech.trim() }
+                                lastPartialSpeech = ""
                                 if (text.isNotEmpty()) {
                                     notifyJs("window.onNativeFinalSpeech && window.onNativeFinalSpeech(${JSONObject.quote(text)})")
                                     scheduleMicRestart(1600L)
@@ -962,6 +974,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                                 cancelMicWatchdog()
                                 val text = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.trim().orEmpty()
                                 if (text.isNotEmpty()) {
+                                    lastPartialSpeech = text
                                     consecutiveSilentTimeouts = 0
                                     notifyJs("window.onNativePartialSpeech && window.onNativePartialSpeech(${JSONObject.quote(text)})")
                                 }
@@ -982,13 +995,14 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE, "th-TH")
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
                 putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
-                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 15000)
-                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2800)
-                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 2200)
+                // ไม่ตั้ง minimum utterance length เพื่อส่งคำพูดผู้ใช้ทันทีที่หยุดพูด (1.5 วิ)
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1500)
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1200)
             }
             val launchRecognizer = Runnable {
                 if (!continuousListening || !isAppInForeground || isAiThinking || (echoGuardEnabled && isTtsSpeaking)) return@Runnable
                 try {
+                    lastPartialSpeech = ""
                     isMicActivelyListening = true
                     speechRecognizer?.startListening(intent)
                     cancelMicWatchdog()
@@ -1088,7 +1102,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             return
         }
 
-        val estMs = ((text.length * 140L) / rate.coerceIn(0.6f, 1.8f)).toLong().coerceIn(8000L, 90000L) + 6000L
+        val estMs = ((text.length * 150L) / rate.coerceIn(0.6f, 1.8f)).toLong().coerceIn(3500L, 90000L) + 3500L
         val watchdog = Runnable {
             if (session == speakSessionCounter && isTtsSpeaking && tts?.isSpeaking != true) {
                 onTtsSequenceFinished()
@@ -1258,12 +1272,6 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                     Manifest.permission.READ_CONTACTS,
                     Manifest.permission.CALL_PHONE
                 )
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    perms.add(Manifest.permission.READ_MEDIA_IMAGES)
-                }
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    perms.add(Manifest.permission.READ_MEDIA_IMAGES)
-                }
                 val missing = perms.filter {
                     ContextCompat.checkSelfPermission(this@MainActivity, it) != PackageManager.PERMISSION_GRANTED
                 }

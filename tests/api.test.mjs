@@ -212,7 +212,7 @@ test('API handlers validate methods, version 5.0.0, and empty inputs', async () 
   const rHealth = createMockRes();
   await healthHandler({ method: 'GET', headers: {} }, rHealth);
   assert.equal(rHealth.result.statusCode, 200);
-  assert.equal(rHealth.result.body.version, '5.0.4');
+  assert.equal(rHealth.result.body.version, '5.0.5');
 
   const rEmpty = createMockRes();
   await chatHandler({ method: 'POST', headers: {}, body: { message: '   ' } }, rEmpty);
@@ -288,7 +288,10 @@ test('v5.0.0 Architecture Check: WakeWord 100% removed, S24 Ultra all-app access
   assert.ok(kt.includes('canSafelyMuteNotificationStream'), 'MainActivity.kt must safely mute notification chime on Samsung One UI');
   assert.ok(!kt.includes('BEEP_MUTE_WINDOW_MS'), 'MainActivity.kt must NOT prematurely unmute mid-listening (causes repeated beeps)');
   assert.ok(kt.includes('override fun onStop()'), 'MainActivity.kt must unmute cleanly in onStop');
-  assert.ok(kt.includes('EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 15000)'), 'RecognizerIntent timeout extras MUST be Int, not Long (prevents ClassCastException)');
+  assert.ok(!kt.includes('EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS'), 'Must NOT set EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS (forces 15s wait before responding!)');
+  assert.ok(kt.includes('EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1500)'), 'Complete silence timeout must be 1500 Int for fast voice response');
+  assert.ok(kt.includes('lastPartialSpeech'), 'MainActivity.kt must promote partial speech on timeout/empty final results');
+  assert.ok(!kt.includes('READ_MEDIA_IMAGES'), 'MainActivity.kt must not request READ_MEDIA_IMAGES');
   assert.ok(kt.includes('THINKING_WATCHDOG_MS'), 'MainActivity.kt must auto-release a stuck thinking state');
   assert.ok(!manifest.includes('READ_MEDIA_IMAGES'), 'Manifest must not request broad media permission (document picker needs none)');
   assert.ok(kt.includes('isOpeningFileChooser'), 'MainActivity.kt must preserve mic across file chooser sheet');

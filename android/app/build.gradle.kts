@@ -12,8 +12,8 @@ android {
         applicationId = "com.alice.voiceai"
         minSdk = 24
         targetSdk = 35
-        versionCode = 54
-        versionName = "5.0.4"
+        versionCode = 55
+        versionName = "5.0.5"
         multiDexEnabled = true
         val rawUrl = (project.findProperty("VERCEL_APP_URL") as String?)?.trim()?.ifEmpty { "https://alice-voice-ai.vercel.app" }
             ?: "https://alice-voice-ai.vercel.app"

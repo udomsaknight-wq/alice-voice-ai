@@ -1,7 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { timingSafeEqual } from 'node:crypto';
 
-export const APP_VERSION = '5.0.4';
+export const APP_VERSION = '5.0.5';
 
 let cachedClient = null;
 const APK_ASSET_ORIGIN = 'https://appassets.androidplatform.net';
