@@ -1,4 +1,4 @@
--- Alis Voice AI v3.1.0 — Supabase PostgreSQL Schema
+-- Alis Voice AI v4.0.0 — Supabase PostgreSQL Schema
 create extension if not exists pgcrypto;
 
 create table if not exists public.alice_settings (

@@ -108,6 +108,7 @@ process.env.RATE_LIMIT_PER_MIN = '0';
 
 const { default: healthHandler } = await import('../api/health.js');
 const { default: chatHandler } = await import('../api/chat.js');
+const { default: weatherHandler } = await import('../api/weather.js');
 const { default: settingsHandler } = await import('../api/settings.js');
 const { default: historyHandler } = await import('../api/history.js');
 
@@ -141,6 +142,7 @@ function startTestServer() {
 
       if (u.pathname === '/api/health') return healthHandler(req, res);
       if (u.pathname === '/api/chat') return chatHandler(req, res);
+      if (u.pathname === '/api/weather') return weatherHandler(req, res);
       if (u.pathname === '/api/settings') return settingsHandler(req, res);
       if (u.pathname === '/api/history') return historyHandler(req, res);
       if (u.pathname === '/icon.png') {
@@ -191,6 +193,21 @@ test('E2E HTTP API: health, static files, Groq fallback, <think> strip, Gemini t
       }), { status: 200 });
     }
 
+    // Open-Meteo weather mock
+    if (s.includes('api.open-meteo.com')) {
+      return new Response(JSON.stringify({
+        current: { temperature_2m: 31.4, apparent_temperature: 34.2, relative_humidity_2m: 68, precipitation_probability: 55, weather_code: 2, wind_speed_10m: 12 },
+        daily: { temperature_2m_max: [34], temperature_2m_min: [26], precipitation_probability_max: [60], weather_code: [2] }
+      }), { status: 200 });
+    }
+
+    // OpenRouter fast-latency mock
+    if (s.includes('openrouter.ai')) {
+      return new Response(JSON.stringify({
+        choices: [{ message: { content: 'ตอบไวจาก OpenRouter ค่ะ' } }]
+      }), { status: 200 });
+    }
+
     return new Response('Not found', { status: 404 });
   };
 
@@ -198,16 +215,21 @@ test('E2E HTTP API: health, static files, Groq fallback, <think> strip, Gemini t
     // 1. Static HTML & icon
     const htmlRes = await realFetch(`${baseUrl}/`);
     assert.equal(htmlRes.status, 200);
-    assert.ok((await htmlRes.text()).includes('Alis — Voice AI v3.2.0'));
+    assert.ok((await htmlRes.text()).includes('Alis — Voice AI v4.0.1'));
 
     const iconRes = await realFetch(`${baseUrl}/icon.png`);
     assert.equal(iconRes.status, 200);
 
-    // 2. Health endpoint
+    // 2. Health & Weather endpoints
     const health = await realFetch(`${baseUrl}/api/health`).then(r => r.json());
     assert.equal(health.ok, true);
-    assert.equal(health.version, '3.2.0');
+    assert.equal(health.version, '4.0.1');
     assert.equal(health.supabase, true);
+
+    const weather = await realFetch(`${baseUrl}/api/weather?lat=13.7563&lon=100.5018&city=%E0%B8%81%E0%B8%A3%E0%B8%B8%E0%B8%87%E0%B9%80%E0%B8%97%E0%B8%9E`).then(r => r.json());
+    assert.equal(weather.ok, true);
+    assert.equal(weather.temp, 31);
+    assert.ok(weather.summary.includes('พกร่ม'));
 
     // 3. Groq 120b -> 20b fallback + <think> stripping + long-term memory injection + DB save
     upstreamCalls.length = 0;
@@ -321,7 +343,13 @@ test('E2E Frontend Runtime: executes public/index.html JS against live API + moc
     if (s.startsWith(baseUrl)) return realFetch(url, init);
     if (s.includes('api.groq.com')) {
       return new Response(JSON.stringify({
-        choices: [{ message: { content: 'สวัสดีค่ะคุณอุดมศักดิ์\n--------------\nวันนี้มีอะไรให้ช่วยคะ' } }]
+        choices: [{ message: { content: 'สวัสดีค่ะคุณอุดมศักดิ์\n--------------\nวันนี้มีอะไรให้ช่วยคะ [[MEM:ชอบดื่มกาแฟดำ]]' } }]
+      }), { status: 200 });
+    }
+    if (s.includes('api.open-meteo.com')) {
+      return new Response(JSON.stringify({
+        current: { temperature_2m: 32, apparent_temperature: 35, relative_humidity_2m: 65, precipitation_probability: 20, weather_code: 1, wind_speed_10m: 10 },
+        daily: { temperature_2m_max: [34], temperature_2m_min: [26], precipitation_probability_max: [20], weather_code: [1] }
       }), { status: 200 });
     }
     return new Response('{}', { status: 404 });
@@ -378,13 +406,25 @@ test('E2E Frontend Runtime: executes public/index.html JS against live API + moc
     saveNativeConfig(s) { bridgeCalls.push(['saveNativeConfig', s]); },
     getNativeConfig() { return ''; },
     getDefaultApiBase() { return baseUrl; },
-    getAppVersion() { return '3.1.2'; },
+    getAppVersion() { return '4.0.1'; },
     getTtsStatus() { return 'ready'; },
     getSavedApiKey() { return ''; },
     hasMicPermission() { return true; },
-    getMediaVolume() { return 65; }, // จำลองว่าผู้ใช้กดปุ่มลดเสียงเครื่องไว้ที่ 65%
+    getMediaVolume() { return 65; },
     setMediaVolume(p) { bridgeCalls.push(['setMediaVolume', p]); return p; },
-    getDeviceStatus() { return JSON.stringify({ battery: 88, availRamMb: 2048, volume: 65 }); },
+    getDeviceStatus() { return JSON.stringify({ battery: 88, availRamMb: 2048, volume: 65, wakeWord: false }); },
+    openApp(q) { bridgeCalls.push(['openApp', q]); return JSON.stringify({ ok: true, app: q }); },
+    navigateMaps(dest, mode) { bridgeCalls.push(['navigateMaps', dest, mode]); return JSON.stringify({ ok: true, destination: dest, mode }); },
+    callContact(q) { bridgeCalls.push(['callContact', q]); return JSON.stringify({ ok: true, name: q, number: '0812345678' }); },
+    getDeviceLocation() { bridgeCalls.push(['getDeviceLocation']); return JSON.stringify({ ok: true, lat: 13.7563, lon: 100.5018, city: 'กรุงเทพ' }); },
+    getCachedLocationSilent() { return JSON.stringify({ ok: true, lat: 13.7563, lon: 100.5018, city: 'กรุงเทพ' }); },
+    setAlarm(h, m, l) { bridgeCalls.push(['setAlarm', h, m, l]); return JSON.stringify({ ok: true, hour: h, minute: m }); },
+    toggleFlashlight(on) { bridgeCalls.push(['toggleFlashlight', on]); return JSON.stringify({ ok: true, on }); },
+    openUrl(u) { bridgeCalls.push(['openUrl', u]); return JSON.stringify({ ok: true }); },
+    setWakeWordEnabled(en) { bridgeCalls.push(['setWakeWordEnabled', en]); return en; },
+    isWakeWordEnabled() { return false; },
+    openBatterySettings() { return true; },
+    requestAssistantPermissions() { bridgeCalls.push(['requestAssistantPermissions']); },
     startContinuousMicSession(mode) { bridgeCalls.push(['startContinuousMicSession', mode]); },
     stopContinuousMicSession() { bridgeCalls.push(['stopContinuousMicSession']); },
     speak(text, rate, pitch) { bridgeCalls.push(['speak', text, rate, pitch]); },
@@ -394,7 +434,7 @@ test('E2E Frontend Runtime: executes public/index.html JS against live API + moc
 
   const timers = [];
   const ctx = vm.createContext({
-    console, URL, Promise, Math, Date, Number, String, Boolean, Array, Object, JSON, RegExp, Set, Map, Intl,
+    console, URL, URLSearchParams, Promise, Math, Date, Number, String, Boolean, Array, Object, JSON, RegExp, Set, Map, Intl,
     Uint8Array, AbortController, parseInt, parseFloat, encodeURIComponent,
     fetch: (url, init) => {
       const target = String(url).startsWith('/') ? baseUrl + url : url;
@@ -456,7 +496,7 @@ test('E2E Frontend Runtime: executes public/index.html JS against live API + moc
     // 4. Finish speaking + set Groq key + speak a real question -> live HTTP /api/chat -> reply spoken & saved
     ctx.onNativeSpeakingState(false);
     // Bypass cooldown for fast unit test
-    vm.runInContext('speakEndCooldownUntil = 0; lastSpeechEndedAt = 0; cfg.apiKey = "gsk_valid_key_1234567890";', ctx);
+    vm.runInContext('speakEndCooldownUntil = 0; pendingSpeakUntil = 0; lastSpeechEndedAt = 0; cfg.apiKey = "gsk_valid_key_1234567890";', ctx);
     ctx.onNativeFinalSpeech('สวัสดีอลิส');
     await new Promise(r => setTimeout(r, 120));
 
@@ -469,11 +509,41 @@ test('E2E Frontend Runtime: executes public/index.html JS against live API + moc
     assert.ok(!lastSpeak[1].includes('---'), 'spoken text must never contain dashed lines');
     assert.ok(lastSpeak[1].includes('วันนี้มีอะไรให้ช่วยคะ'));
 
-    // 5. Saving settings must NOT override device physical volume!
+    // 5. Auto-learned memory from [[MEM:...]] was saved silently!
+    assert.ok(vm.runInContext('cfg.memoryNotes', ctx).includes('ชอบดื่มกาแฟดำ'));
+
+    // 6. Instant device commands (0ms AI latency): Open App, Maps Navigation, Call Friend, GPS Weather
+    vm.runInContext('speakEndCooldownUntil = 0; pendingSpeakUntil = 0; lastSpeechEndedAt = 0; isSpeakingNow = false;', ctx);
+    ctx.onNativeFinalSpeech('เปิดเฟซบุ๊ก');
+    await new Promise(r => setTimeout(r, 40));
+    assert.ok(bridgeCalls.some(c => c[0] === 'openApp' && /เฟซบุ๊ก/.test(c[1])));
+
+    vm.runInContext('isSpeakingNow = false; pendingSpeakUntil = 0;', ctx);
+    ctx.onNativeFinalSpeech('นำทางไปสยามพารากอน');
+    await new Promise(r => setTimeout(r, 40));
+    assert.ok(bridgeCalls.some(c => c[0] === 'navigateMaps' && c[1] === 'สยามพารากอน' && c[2] === 'd'));
+
+    vm.runInContext('isSpeakingNow = false; pendingSpeakUntil = 0;', ctx);
+    ctx.onNativeFinalSpeech('โทรหาแม่');
+    await new Promise(r => setTimeout(r, 40));
+    assert.ok(bridgeCalls.some(c => c[0] === 'callContact' && c[1] === 'แม่'));
+
+    vm.runInContext('isSpeakingNow = false; pendingSpeakUntil = 0;', ctx);
+    ctx.onNativeFinalSpeech('วันนี้อากาศเป็นยังไงบ้าง');
+    await new Promise(r => setTimeout(r, 120));
+    assert.ok(bridgeCalls.some(c => c[0] === 'getDeviceLocation'));
+    assert.ok(elements.get('capAi').textContent.includes('32 องศา'));
+
+    // 7. Lock-screen wake word callback ("สวัสดี อลิส")
+    ctx.onNativeWakeTriggered('เปิดไฟฉาย');
+    await new Promise(r => setTimeout(r, 40));
+    assert.ok(bridgeCalls.some(c => c[0] === 'toggleFlashlight' && c[1] === true));
+
+    // 8. Saving settings must NOT override device physical volume!
     await ctx.saveSettings();
     assert.equal(bridgeCalls.filter(c => c[0] === 'setMediaVolume').length, 0, 'saveSettings must NOT override physical volume');
 
-    // 6. Clear context resets memory to 0/12
+    // 9. Clear context resets memory to 0/12
     await ctx.clearContext(true);
     assert.equal(elements.get('stMem').textContent, '0/12');
     assert.equal(elements.get('captionCard').hidden, true);

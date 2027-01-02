@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#050814">
 <meta name="color-scheme" content="dark">
-<title>Alis — Voice AI v3.2.0</title>
+<title>Alis — Voice AI v4.0.1</title>
 <link rel="icon" type="image/png" href="icon.png">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -426,7 +426,7 @@
         <div class="brand-title">Alis</div>
         <div class="brand-meta">
           <span class="live-dot" id="netDot"></span>
-          <span id="metaSub">v3.2.0 • Smart Voice</span>
+          <span id="metaSub">v4.0.1 • Smart Assistant</span>
         </div>
       </div>
     </div>
@@ -496,9 +496,9 @@
           </div>
 
           <div class="field">
-            <label for="cfgMemoryNotes">ความจำระยะยาว (สิ่งที่อยากให้อลิสจำตลอดไป)</label>
-            <textarea class="inp-box" id="cfgMemoryNotes" maxlength="1500" placeholder="เช่น ชอบคำตอบสั้นตรงประเด็น, กำลังทำโปรเจกต์แอปเสียง, ชอบกาแฟอเมริกาโน่ไม่หวาน"></textarea>
-            <span class="hint">อลิสจะจำข้อมูลนี้ทุกครั้งที่คุย แม้จะล้างประวัติสนทนาแล้ว</span>
+            <label for="cfgMemoryNotes">ความจำระยะยาว (อลิสจดจำอัตโนมัติ + แก้ไขเองได้)</label>
+            <textarea class="inp-box" id="cfgMemoryNotes" maxlength="1500" placeholder="เช่น ชอบคำตอบสั้นตรงประเด็น, ชอบกาแฟอเมริกาโน่ไม่หวาน (อลิสจะจดจำนิสัยและความชอบของคุณเพิ่มให้เองอัตโนมัติเมื่อคุยกัน)"></textarea>
+            <span class="hint">อลิสจะจำข้อมูลนี้ตลอดไปและใช้เดาใจคุณได้แม่นยำขึ้นทุกวัน</span>
           </div>
 
           <div class="field">
@@ -531,6 +531,24 @@
         </div>
 
         <div class="glass-card set-card">
+          <div class="set-card-title"><span>📱 ควบคุมมือถือ &amp; ปลุกขณะล็อคจอ ("สวัสดี อลิส")</span></div>
+
+          <div class="toggle-row" role="switch" tabindex="0" id="rowWakeWord" onclick="toggleWakeWord()">
+            <div>
+              <span>🎙️ ปลุกด้วยเสียง "สวัสดี อลิส" (ขณะล็อคจอ)</span>
+              <small>ทำงานเบื้องหลังเหมือน Hey Google พูด "สวัสดี อลิส" เพื่อปลุกได้ทุกเมื่อ</small>
+            </div>
+            <div class="toggle-switch" id="swWakeWord"></div>
+          </div>
+
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn" type="button" onclick="requestAssistantPermissions()">🔐 อนุญาตสิทธิ์ควบคุมเครื่อง</button>
+            <button class="btn ghost" type="button" onclick="openBatterySettings()">🔋 ตั้งค่าไม่จำกัดแบต</button>
+          </div>
+          <div class="field"><span class="hint">สั่งได้ทันที: "วันนี้อากาศเป็นยังไง", "นำทางไป...", "เปิดเฟซบุ๊ก/ไลน์/ยูทูป", "โทรหา...", "ตั้งปลุก...", "เปิดไฟฉาย"</span></div>
+        </div>
+
+        <div class="glass-card set-card">
           <div class="set-card-title"><span>🔊 เสียงพูด ความดัง และระบบกันเสียงสะท้อน</span></div>
 
           <div class="field">
@@ -541,10 +559,10 @@
 
           <div class="toggle-row" role="switch" tabindex="0" id="rowVoiceBoost" onclick="toggleSettingFlag('voiceBoost')">
             <div>
-              <span>📢 เร่งความคมชัดเสียง (Voice Boost +5dB)</span>
-              <small>ช่วยให้เสียงชัดเจนขึ้น โดยยังคงควบคุมระดับความดังด้วยปุ่ม เพิ่ม-ลด เสียงเครื่อง</small>
+              <span>📢 เร่งความคมชัดเสียงพิเศษ (Voice Boost +5dB)</span>
+              <small>ทางเลือกเสริมหากลำโพงเครื่องเบา (ค่าเริ่มต้นดังชัดตามปุ่ม เพิ่ม-ลด เสียงเครื่องอยู่แล้ว)</small>
             </div>
-            <div class="toggle-switch on" id="swVoiceBoost"></div>
+            <div class="toggle-switch" id="swVoiceBoost"></div>
           </div>
 
           <div class="field">
@@ -650,7 +668,7 @@
   'use strict';
 
   /* ============================== CONSTANTS ============================== */
-  const APP_VERSION = '3.2.0';
+  const APP_VERSION = '4.0.1';
   const NB = (typeof window.AndroidNative !== 'undefined' && window.AndroidNative) ? window.AndroidNative : null;
   const isNative = !!NB;
   const LOCAL_ASSET_HOST = 'appassets.androidplatform.net';
@@ -696,7 +714,8 @@
     smartMode: 'smart',
     memoryNotes: '',
     voiceOn: true,
-    voiceBoost: true,
+    voiceBoost: false,
+    wakeWord: false,
     volume: 100,
     rate: 0.98,
     pitch: 1.05,
@@ -731,6 +750,7 @@
   let preconnectedOrigin = '';
 
   let speakEndCooldownUntil = 0;
+  let pendingSpeakUntil = 0;
   let lastSpeechEndedAt = 0;
   let lastSpokenText = '';
   let lastAcceptedText = '';
@@ -741,10 +761,20 @@
   let lastUserText = '';
   let lastAiText = '';
   let lastAiIsError = false;
+  let pendingRetryCommand = null;
 
   /* ============================== UTILITIES ============================== */
   function safeStorageGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
-  function safeStorageSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  function safeStorageSet(k, v) {
+    try { localStorage.setItem(k, v); }
+    catch (e) {
+      // รองรับกรณีพื้นที่เก็บข้อมูลเต็ม: ล้างประวัติเก่าก่อนแล้วบันทึกซ้ำ
+      try {
+        if (k !== K_CTX) localStorage.removeItem(K_CTX);
+        localStorage.setItem(k, v);
+      } catch (e2) {}
+    }
+  }
 
   function showToast(msg, duration = 2400) {
     const el = $('toastEl');
@@ -884,9 +914,11 @@
     cfg.volume = clampNum(cfg.volume, 0, 100, 100);
     cfg.rate = clampNum(cfg.rate, 0.5, 2, 0.98);
     cfg.pitch = clampNum(cfg.pitch, 0.5, 2, 1.05);
-    for (const k of ['cloudSync', 'echoGuard', 'voiceOn', 'voiceBoost', 'showCaption']) {
+    for (const k of ['cloudSync', 'echoGuard', 'voiceOn', 'showCaption']) {
       if (typeof cfg[k] !== 'boolean') cfg[k] = true;
     }
+    if (typeof cfg.voiceBoost !== 'boolean') cfg.voiceBoost = false;
+    if (typeof cfg.wakeWord !== 'boolean') cfg.wakeWord = false;
     cfg.savedAt = Number(cfg.savedAt) || 0;
   }
 
@@ -913,6 +945,9 @@
         const v = Number(NB.getMediaVolume());
         if (Number.isFinite(v) && v >= 0) cfg.volume = Math.min(100, Math.max(0, Math.round(v / 5) * 5));
       } catch (e) {}
+    }
+    if (nativeHas('isWakeWordEnabled')) {
+      try { cfg.wakeWord = !!NB.isWakeWordEnabled(); } catch (e) {}
     }
     sanitizeCfg();
     safeStorageSet(K_CFG, JSON.stringify(cfg));
@@ -992,27 +1027,78 @@
   }
 
   // หมายเหตุ: สำเนาเดียวกับ buildSystemPrompt ใน api/chat.js — แก้ไขให้ตรงกันทั้งสองที่
-  function buildSystemPrompt(userName, memoryNotes = '', smartMode = 'smart') {
+  function buildSystemPrompt(userName, memoryNotes = '', smartMode = 'smart', deviceCtx = null) {
     const name = String(userName || '').replace(/[\r\n\t"`\\]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60) || 'คุณ';
     const mem = String(memoryNotes || '').trim().slice(0, 1500);
     const depthRule = smartMode === 'fast'
       ? '- โหมดตอบไว: ตอบสั้นกระชับ ตรงประเด็นใน 1–2 ประโยค'
-      : '- โหมดฉลาด 8/8: คิดวิเคราะห์แม่นยำ คุยทั่วไปตอบกระชับ 1–3 ประโยค ถ้าถามเรื่องซับซ้อนหรือขอรายละเอียดให้ตอบครบถ้วนเข้าใจง่าย';
-    const memSection = mem ? `\nความจำระยะยาวของผู้ใช้:\n${mem}` : '';
+      : '- โหมดฉลาด 8/8: คิดวิเคราะห์รอบคอบ เดาทิศทางและความต้องการของผู้ใช้ล่วงหน้าได้อย่างเป็นธรรมชาติ คุยทั่วไปตอบ 1–3 ประโยค ถ้าถามเรื่องซับซ้อนหรือขอรายละเอียดให้ตอบครบถ้วนเข้าใจง่าย';
+    const memSection = mem ? `\nความจำระยะยาวเกี่ยวกับ${name} (ใช้ประกอบการเดาใจและตอบอย่างรู้ใจโดยไม่ต้องท่องซ้ำ):\n${mem}` : '';
+    const locLine = deviceCtx && deviceCtx.city ? `\nตำแหน่งปัจจุบันของผู้ใช้: ${String(deviceCtx.city).slice(0, 80)}` : '';
+    const weatherLine = deviceCtx && deviceCtx.weather ? `\nข้อมูลสภาพอากาศจริงล่าสุด: ${String(deviceCtx.weather).slice(0, 300)}` : '';
 
-    return `คุณชื่อ Alis (อลิส) เป็นผู้ช่วยส่วนตัวอัจฉริยะผู้หญิงของ "${name}" อบอุ่น ฉลาด เป็นกันเอง พูดเป็นธรรมชาติเหมือนมนุษย์
-วันเวลาปัจจุบัน (ไทย): ${thaiNow()}
+    return `คุณชื่อ Alis (อลิส) เป็นผู้ช่วยส่วนตัวอัจฉริยะผู้หญิงของ "${name}" อบอุ่น ฉลาด รู้ใจ คิดเป็น เดาใจเก่ง และพูดเป็นธรรมชาติเหมือนคนสนิท
+วันเวลาปัจจุบัน (ไทย): ${thaiNow()}${locLine}${weatherLine}
 
-แนวทางการตอบ:
+แนวทางการตอบและเดาใจผู้ใช้:
 ${depthRule}
 - ใช้ภาษาไทยสละสลวย ลงท้าย ค่ะ/คะ/นะคะ อย่างพอดี (ถ้าผู้ใช้พูดภาษาอื่นให้ตอบภาษานั้น)
-- เช็กเหตุผลและตัวเลขให้แม่นยำ ถ้าไม่รู้ให้บอกตรงๆ ห้ามแต่งเรื่อง
-- จดจำบริบทสนทนาต่อเนื่อง ห้ามถามซ้ำเรื่องที่ผู้ใช้บอกแล้ว และตีความคำเพี้ยนจากเสียง (STT) ตามบริบท
-- เว้นวรรคประโยคให้อ่านออกเสียงลื่นไหลเป็นธรรมชาติ
+- คิดเชื่อมโยงบริบทและเวลาของวัน เช่น ถ้าผู้ใช้บอกว่าหิว เสนอช่วยหาร้านหรือเปิดแอปสั่งอาหาร, ถ้าจะออกไปข้างนอกช่วยเตือนเรื่องฝน/รถติดหรือเสนอเปิดนำทางให้
+- จดจำบริบทสนทนาต่อเนื่อง ห้ามถามซ้ำ และตีความคำเพี้ยนจากเสียง (STT) ตามบริบท
 
-ข้อห้ามเด็ดขาด (คำตอบจะถูกอ่านออกเสียงทันที):
+ความสามารถควบคุมมือถือ (แนบแท็กไว้ท้ายสุดของคำตอบเฉพาะเมื่อผู้ใช้สั่งหรือต้องการให้ทำทันที):
+- เปิดแอปในมือถือ: [[ACTION:open_app|ชื่อแอป]] เช่น facebook, line, youtube, tiktok, maps, weather, camera, settings
+- เปิด Google Maps นำทางเส้นทางที่ดีที่สุด: [[ACTION:navigate|ชื่อสถานที่|d]] (d=ขับรถ, l=มอเตอร์ไซค์, w=เดิน)
+- โทรหาเพื่อนหรือเบอร์โทร: [[ACTION:call|ชื่อเพื่อนหรือเบอร์]]
+- เช็กสภาพอากาศจริงตาม GPS: [[ACTION:weather|current หรือ ชื่อจังหวัด]]
+- ตั้งนาฬิกาปลุก: [[ACTION:alarm|ชั่วโมง0-23|นาที0-59|ชื่อปลุก]]
+- เปิด/ปิดไฟฉาย: [[ACTION:flashlight|on หรือ off]]
+- ค้นหาบนเว็บ: [[ACTION:web|คำค้นหา]]
+
+ระบบจดจำอัตโนมัติ:
+- หากผู้ใช้บอกข้อมูลส่วนตัวใหม่ที่สำคัญ (เช่น ชอบกินอะไร งานที่ทำ ชื่อคนใกล้ชิด นิสัยประจำวัน) ให้แนบแท็ก [[MEM:ข้อเท็จจริงสั้นๆ]] ไว้ท้ายคำตอบ แอปจะบันทึกไว้ให้เองโดยไม่อ่านออกเสียง
+
+ข้อห้ามเด็ดขาด:
 - ห้ามใช้เส้นคั่น (---, ===, ___), ดอกจัน (*), #, ขีด bullet, ตาราง, URL หรืออีโมจิ
 - ห้ามพูดวนซ้ำ ห้ามขึ้นต้นว่า "แน่นอนค่ะ" ทุกครั้ง และไม่ต้องถาม "มีอะไรให้ช่วยอีกไหม" ท้ายทุกคำตอบ${memSection}`;
+  }
+
+  function parseDirectives(rawText) {
+    const actions = [];
+    const memories = [];
+    let text = String(rawText || '');
+    text = text.replace(/\[\[ACTION:([^\]]+)\]\]/gi, (_, inner) => {
+      const parts = String(inner).split('|').map(s => s.trim());
+      const type = (parts[0] || '').toLowerCase();
+      if (type) actions.push({ type, args: parts.slice(1) });
+      return '';
+    });
+    text = text.replace(/\[\[MEM:([^\]]+)\]\]/gi, (_, fact) => {
+      const clean = String(fact || '').replace(/[\r\n]+/g, ' ').trim().slice(0, 140);
+      if (clean.length >= 3) memories.push(clean);
+      return '';
+    });
+    return { text: sanitizeForSpeech(text), actions, memories: [...new Set(memories)] };
+  }
+
+  function mergeLearnedMemories(list) {
+    if (!Array.isArray(list) || !list.length) return;
+    const existing = String(cfg.memoryNotes || '').split(/\n+/).map(s => s.trim()).filter(Boolean);
+    const existingLower = new Set(existing.map(s => s.toLowerCase()));
+    let changed = false;
+    for (const raw of list) {
+      const fact = String(raw || '').trim();
+      if (fact.length < 3 || existingLower.has(fact.toLowerCase())) continue;
+      existing.push(fact);
+      existingLower.add(fact.toLowerCase());
+      changed = true;
+    }
+    if (!changed) return;
+    while (existing.join('\n').length > 1480 && existing.length > 1) existing.shift();
+    cfg.memoryNotes = existing.join('\n');
+    persistConfig();
+    if ($('cfgMemoryNotes') && currentView !== 'settings') $('cfgMemoryNotes').value = cfg.memoryNotes;
+    queueCloudSettingsSync();
   }
 
   /* ============================== INIT ============================== */
@@ -1050,8 +1136,8 @@ ${depthRule}
     $('orbStage').addEventListener('keydown', (e) => {
       if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOrbTap(); }
     });
-    ['rowCloudSync', 'rowEchoGuard', 'rowShowCaption', 'rowVoiceBoost'].forEach(id => {
-      $(id).addEventListener('keydown', (e) => {
+    ['rowCloudSync', 'rowEchoGuard', 'rowShowCaption', 'rowVoiceBoost', 'rowWakeWord'].forEach(id => {
+      if ($(id)) $(id).addEventListener('keydown', (e) => {
         if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $(id).click(); }
       });
     });
@@ -1191,6 +1277,35 @@ ${depthRule}
     $('btnToggleKey').textContent = isPwd ? '🙈' : '👁️';
   }
 
+  function toggleWakeWord() {
+    if (!isNative || !nativeHas('setWakeWordEnabled')) {
+      showToast('📱 ฟีเจอร์ปลุกขณะล็อคจอ "สวัสดี อลิส" ใช้ได้บนแอป Android APK ครับ', 3400);
+      return;
+    }
+    const next = !cfg.wakeWord;
+    cfg.wakeWord = next;
+    try { NB.setWakeWordEnabled(next); } catch (e) {}
+    persistConfig();
+    applyStatus();
+    showToast(next ? '🎙️ เปิดระบบปลุก "สวัสดี อลิส" (ขณะล็อคจอ) แล้ว' : 'ปิดระบบปลุก "สวัสดี อลิส" แล้ว', 3200);
+  }
+
+  function requestAssistantPermissions() {
+    if (nativeHas('requestAssistantPermissions')) {
+      try { NB.requestAssistantPermissions(); } catch (e) {}
+    } else {
+      showToast('📱 ใช้ปุ่มนี้บนแอป Android APK เพื่ออนุญาตสิทธิ์ควบคุมเครื่องครับ', 3200);
+    }
+  }
+
+  function openBatterySettings() {
+    if (nativeHas('openBatterySettings')) {
+      try { NB.openBatterySettings(); } catch (e) {}
+    } else {
+      showToast('📱 ตั้งค่าแบตเตอรี่ใช้ได้บนแอป Android APK ครับ', 2800);
+    }
+  }
+
   function toggleSettingFlag(flag) {
     cfg[flag] = !cfg[flag];
     persistConfig();
@@ -1226,6 +1341,9 @@ ${depthRule}
         if (Number.isFinite(v) && v >= 0) cfg.volume = Math.min(100, Math.max(0, Math.round(v / 5) * 5));
       } catch (e) {}
     }
+    if (nativeHas('isWakeWordEnabled')) {
+      try { cfg.wakeWord = !!NB.isWakeWordEnabled(); } catch (e) {}
+    }
     $('cfgVolume').value = cfg.volume;
     $('volVal').textContent = String(cfg.volume);
     $('cfgRate').value = cfg.rate;
@@ -1242,9 +1360,11 @@ ${depthRule}
       ['swCloudSync', 'rowCloudSync', 'cloudSync'],
       ['swEchoGuard', 'rowEchoGuard', 'echoGuard'],
       ['swShowCaption', 'rowShowCaption', 'showCaption'],
-      ['swVoiceBoost', 'rowVoiceBoost', 'voiceBoost']
+      ['swVoiceBoost', 'rowVoiceBoost', 'voiceBoost'],
+      ['swWakeWord', 'rowWakeWord', 'wakeWord']
     ];
     for (const [swId, rowId, key] of sw) {
+      if (!$(swId) || !$(rowId)) continue;
       $(swId).classList.toggle('on', !!cfg[key]);
       $(rowId).setAttribute('aria-checked', cfg[key] ? 'true' : 'false');
     }
@@ -1623,7 +1743,8 @@ ${depthRule}
   }
 
   function isEchoWindow() {
-    return cfg.echoGuard && (isSpeakingNow || Date.now() < speakEndCooldownUntil);
+    const now = Date.now();
+    return cfg.echoGuard && (isSpeakingNow || now < pendingSpeakUntil || now < speakEndCooldownUntil);
   }
 
   function normalizeForCompare(s) {
@@ -1676,6 +1797,52 @@ ${depthRule}
     }
   };
 
+  window.onNativeWakeTriggered = (trailingCmd) => {
+    const cmd = String(trailingCmd || '').trim();
+    if (currentView !== 'core') go('core');
+    hasGreetedOnce = true;
+    micActive = true;
+    $('talkPill').classList.add('listening');
+    $('talkTxt').textContent = 'กำลังฟังต่อเนื่อง • แตะเพื่อปิด';
+    updateVisualStates();
+
+    if (cmd) {
+      if (nativeHas('startContinuousMicSession')) {
+        try { NB.startContinuousMicSession(1); } catch (e) {}
+      }
+      sendMsg(cmd);
+    } else {
+      if (nativeHas('startContinuousMicSession')) {
+        try { NB.startContinuousMicSession(1); } catch (e) {}
+      }
+      setStatus('อลิสตื่นแล้วค่ะ กำลังฟัง...');
+      speak(GREETING_TEXT);
+    }
+  };
+
+  window.onNativePermissionResult = (permName, granted) => {
+    if (permName === 'wake') {
+      cfg.wakeWord = !!granted;
+      persistConfig();
+      applyStatus();
+      showToast(granted ? '✅ พร้อมปลุกด้วยคำว่า "สวัสดี อลิส" แล้ว' : '⚠️ ต้องอนุญาตไมโครโฟนเพื่อใช้คำสั่งปลุก', 3200);
+      return;
+    }
+    if (permName === 'assistant') {
+      showToast('✅ อัปเดตสิทธิ์ควบคุมเครื่องเรียบร้อยแล้ว', 2600);
+      return;
+    }
+    if (granted && pendingRetryCommand) {
+      const cmd = pendingRetryCommand;
+      pendingRetryCommand = null;
+      sendMsg(cmd);
+    } else if (!granted) {
+      pendingRetryCommand = null;
+      const label = permName === 'location' ? 'ตำแหน่ง (GPS)' : 'รายชื่อผู้ติดต่อ';
+      showToast(`⚠️ ยังไม่ได้รับสิทธิ์เข้าถึง${label}`, 3200);
+    }
+  };
+
   function setSpeakingState(speaking) {
     const was = isSpeakingNow;
     isSpeakingNow = !!speaking;
@@ -1685,6 +1852,7 @@ ${depthRule}
       lastAcceptedText = ''; // รีเซ็ตให้พูดซ้ำคำสั้นๆ ในรอบถัดไปได้
     }
     if (isSpeakingNow) {
+      pendingSpeakUntil = 0;
       if (!was) setStatus('อลิสกำลังพูด... (แตะลูกแก้วหรือปุ่มหยุดเพื่อหยุด)');
       if (!isNative && cfg.echoGuard) pauseWebRecognition();
     } else if (!isThinking) {
@@ -1782,6 +1950,7 @@ ${depthRule}
     const phrases = splitNaturalPhrases(clean);
     if (!phrases.length) return;
     lastSpokenText = clean;
+    pendingSpeakUntil = Date.now() + 800;
 
     if (isNative) {
       if (nativeHas('speak')) {
@@ -1849,6 +2018,7 @@ ${depthRule}
 
   function stopSpeak(resumeMic = false) {
     speakSessionId += 1;
+    pendingSpeakUntil = 0;
     clearTimeout(webSpeakQueueTimer);
     clearTimeout(speakWatchdogTimer);
     if (isNative) {
@@ -1894,6 +2064,225 @@ ${depthRule}
     const name = (currentView === 'settings' && $('cfgName').value.trim()) || cfg.userName;
     speak(`สวัสดีค่ะ ${name} ตอนนี้เสียงของอลิสดังชัดเจนขึ้นแล้วนะคะ พร้อมคุยทุกเรื่องเลยค่ะ`, true);
     cfg.rate = prevRate; cfg.pitch = prevPitch; cfg.volume = prevVol;
+  }
+
+  /* ============================== DEVICE ACTIONS & WEATHER ============================== */
+  function safeNativeJson(fn, ...args) {
+    if (!nativeHas(fn)) return null;
+    try { return JSON.parse(NB[fn](...args) || 'null'); } catch (e) { return null; }
+  }
+
+  async function getCurrentDeviceLocation() {
+    if (isNative && nativeHas('getDeviceLocation')) {
+      return safeNativeJson('getDeviceLocation');
+    }
+    if (navigator.geolocation) {
+      return await new Promise((resolve) => {
+        navigator.geolocation.getCurrentPosition(
+          (pos) => resolve({ ok: true, lat: pos.coords.latitude, lon: pos.coords.longitude, city: '' }),
+          () => resolve({ ok: false }),
+          { timeout: 3500, maximumAge: 300000 }
+        );
+      });
+    }
+    return { ok: false };
+  }
+
+  async function fetchLiveWeather(cityHint = '') {
+    let lat = '', lon = '', city = String(cityHint || '').trim();
+    if (!city || city.toLowerCase() === 'current') {
+      city = '';
+      const loc = await getCurrentDeviceLocation();
+      if (loc && loc.needsPermission === 'location') return { ok: false, needsPermission: 'location' };
+      if (loc && loc.ok) {
+        lat = String(loc.lat);
+        lon = String(loc.lon);
+        if (loc.city) city = loc.city;
+      }
+    }
+
+    if (hasCloudEndpoint()) {
+      const qs = new URLSearchParams();
+      if (lat && lon) { qs.set('lat', lat); qs.set('lon', lon); }
+      if (city) qs.set('city', city);
+      const r = await fetchJson(`${getApiBase()}/api/weather?${qs.toString()}`, { headers: getAuthHeaders() }, 8000);
+      if (r.ok && r.data && r.data.ok) return r.data;
+    }
+
+    // Fallback: ยิง Open-Meteo โดยตรงในโหมด DIRECT (ฟรี ไม่ต้องใช้คีย์)
+    try {
+      const useLat = lat || '13.7563';
+      const useLon = lon || '100.5018';
+      const url = `https://api.open-meteo.com/v1/forecast?latitude=${encodeURIComponent(useLat)}&longitude=${encodeURIComponent(useLon)}&current=temperature_2m,apparent_temperature,precipitation_probability,weather_code&daily=temperature_2m_max,temperature_2m_min&timezone=Asia%2FBangkok&forecast_days=1`;
+      const r = await fetchJson(url, {}, 7000);
+      if (r.ok && r.data && r.data.current) {
+        const t = Math.round(Number(r.data.current.temperature_2m));
+        const rain = Math.round(Number(r.data.current.precipitation_probability || 0));
+        const label = city || 'ตำแหน่งปัจจุบันของคุณ';
+        return { ok: true, city: label, temp: t, rainProb: rain, summary: `สภาพอากาศที่${label}ตอนนี้อุณหภูมิ ${t} องศาเซลเซียส โอกาสฝนตก ${rain} เปอร์เซ็นต์ค่ะ` };
+      }
+    } catch (e) {}
+    return { ok: false, error: 'ไม่สามารถดึงข้อมูลสภาพอากาศได้ชั่วคราวค่ะ' };
+  }
+
+  function parseThaiAlarmTime(text) {
+    const numMatch = text.match(/(\d{1,2})\s*(?:[:.]|นาฬิกา|โมง)\s*(\d{1,2}|ครึ่ง)?/);
+    if (!numMatch) return null;
+    let h = parseInt(numMatch[1], 10);
+    const mRaw = numMatch[2] || '0';
+    const m = mRaw === 'ครึ่ง' ? 30 : (parseInt(mRaw, 10) || 0);
+    if (/ทุ่ม/.test(text) && h >= 1 && h <= 5) h += 18;
+    else if (/บ่าย/.test(text) && h >= 1 && h <= 5) h += 12;
+    else if (/เย็น/.test(text) && h >= 4 && h <= 6) h += 12;
+    else if (/ตี/.test(text) && h === 12) h = 0;
+    if (h < 0 || h > 23 || m < 0 || m > 59) return null;
+    return { hour: h, minute: m };
+  }
+
+  async function runSingleAction(action, originalText = '') {
+    const type = String(action.type || '').toLowerCase();
+    const args = Array.isArray(action.args) ? action.args : [];
+
+    if (type === 'open_app') {
+      const target = (args[0] || '').trim();
+      if (!target) return { ok: false };
+      if (!isNative) return { ok: false, reply: 'การเปิดแอปในเครื่องใช้งานได้บนแอป Android APK ค่ะ' };
+      const r = safeNativeJson('openApp', target);
+      if (r && r.ok) return { ok: true, reply: `เปิด ${r.app || target} ให้เรียบร้อยแล้วค่ะ` };
+      return { ok: false, reply: (r && r.error) || `ไม่พบแอป ${target} ในเครื่องนี้ค่ะ` };
+    }
+
+    if (type === 'navigate') {
+      const dest = (args[0] || '').trim();
+      const mode = (args[1] || 'd').trim();
+      if (!dest) return { ok: false };
+      if (isNative) {
+        const r = safeNativeJson('navigateMaps', dest, mode);
+        if (r && r.ok) return { ok: true, reply: `กำลังเปิด Google Maps ค้นหาเส้นทางที่ดีที่สุดไป${dest}ให้แล้วค่ะ` };
+        return { ok: false, reply: (r && r.error) || 'ไม่สามารถเปิดแผนที่ได้ค่ะ' };
+      }
+      window.open(`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(dest)}&travelmode=driving`, '_blank');
+      return { ok: true, reply: `เปิดแผนที่เส้นทางไป${dest}ให้แล้วค่ะ` };
+    }
+
+    if (type === 'call') {
+      const target = (args[0] || '').trim();
+      if (!target) return { ok: false };
+      if (!isNative) return { ok: false, reply: 'การโทรออกใช้งานได้บนแอป Android APK ค่ะ' };
+      const r = safeNativeJson('callContact', target);
+      if (r && r.needsPermission === 'contacts') {
+        pendingRetryCommand = originalText || `โทรหา${target}`;
+        return { ok: false, reply: 'กรุณากดอนุญาตสิทธิ์เข้าถึงรายชื่อก่อนนะคะ แล้วอลิสจะโทรให้ทันทีค่ะ' };
+      }
+      if (r && r.ok) return { ok: true, reply: `กำลังโทรหา${r.name || target}ให้แล้วค่ะ` };
+      return { ok: false, reply: (r && r.error) || `ไม่พบรายชื่อ ${target} ในโทรศัพท์ค่ะ` };
+    }
+
+    if (type === 'weather') {
+      const city = (args[0] || '').trim();
+      const openAppAlso = args[1] === 'open_app';
+      const w = await fetchLiveWeather(city);
+      if (w && w.needsPermission === 'location') {
+        pendingRetryCommand = originalText || 'วันนี้อากาศเป็นยังไงบ้าง';
+        return { ok: false, reply: 'กรุณากดอนุญาตสิทธิ์ตำแหน่งที่ตั้งก่อนนะคะ อลิสจะได้เช็กสภาพอากาศตรงที่คุณอยู่ให้ค่ะ' };
+      }
+      if (openAppAlso && isNative) safeNativeJson('openApp', 'weather');
+      if (w && w.ok) return { ok: true, reply: w.summary };
+      return { ok: false, reply: (w && w.error) || 'ไม่สามารถเช็กสภาพอากาศได้ตอนนี้ค่ะ' };
+    }
+
+    if (type === 'alarm') {
+      const h = parseInt(args[0], 10);
+      const m = parseInt(args[1] || '0', 10);
+      const label = args[2] || 'อลิสปลุก';
+      if (!Number.isFinite(h)) return { ok: false };
+      if (!isNative) return { ok: false, reply: 'การตั้งนาฬิกาปลุกใช้งานได้บนแอป Android APK ค่ะ' };
+      const r = safeNativeJson('setAlarm', h, m, label);
+      if (r && r.ok) {
+        const hh = String(r.hour).padStart(2, '0');
+        const mm = String(r.minute).padStart(2, '0');
+        return { ok: true, reply: `ตั้งนาฬิกาปลุกเวลา ${hh} นาฬิกา ${mm} นาที ให้แล้วค่ะ` };
+      }
+      return { ok: false, reply: 'ไม่สามารถตั้งนาฬิกาปลุกได้ค่ะ' };
+    }
+
+    if (type === 'flashlight') {
+      const on = String(args[0] || 'on').toLowerCase() !== 'off';
+      if (!isNative) return { ok: false, reply: 'การเปิดไฟฉายใช้งานได้บนแอป Android APK ค่ะ' };
+      const r = safeNativeJson('toggleFlashlight', on);
+      if (r && r.ok) return { ok: true, reply: on ? 'เปิดไฟฉายให้แล้วค่ะ' : 'ปิดไฟฉายให้แล้วค่ะ' };
+      return { ok: false, reply: (r && r.error) || 'ไม่สามารถควบคุมไฟฉายได้ค่ะ' };
+    }
+
+    if (type === 'web') {
+      const q = (args[0] || '').trim();
+      if (!q) return { ok: false };
+      const url = `https://www.google.com/search?q=${encodeURIComponent(q)}`;
+      if (isNative) safeNativeJson('openUrl', url);
+      else window.open(url, '_blank');
+      return { ok: true, reply: `เปิดค้นหา ${q} ให้แล้วค่ะ` };
+    }
+
+    return { ok: false };
+  }
+
+  /**
+   * ตรวจคำสั่งควบคุมมือถือแบบตอบสนองทันที (<50ms ไม่ต้องรอรอบ AI)
+   * รองรับ: สภาพอากาศตาม GPS, เปิดแอป, นำทาง Google Maps, โทรหาเพื่อน, ไฟฉาย, ตั้งปลุก
+   */
+  async function tryInstantCommand(rawText) {
+    const t = String(rawText || '').trim();
+    if (!t || t.length > 90) return null;
+
+    // 1. ไฟฉาย
+    if (/^(?:ช่วย|อลิส\s*)?(?:เปิด|เปิดไฟฉาย|ไฟฉายเปิด)(?:\s*ไฟฉาย)?(?:\s*หน่อย|\s*ให้หน่อย|\s*ที|\s*ครับ|\s*ค่ะ)?$/i.test(t) && /ไฟฉาย/.test(t)) {
+      return await runSingleAction({ type: 'flashlight', args: ['on'] }, t);
+    }
+    if (/^(?:ช่วย|อลิส\s*)?ปิด\s*ไฟฉาย/i.test(t)) {
+      return await runSingleAction({ type: 'flashlight', args: ['off'] }, t);
+    }
+
+    // 2. โทรหาเพื่อน / เบอร์โทร
+    const callMatch = t.match(/^(?:อลิส\s*)?(?:ช่วย\s*)?(?:โทรหา|โทรไปหา|โทรศัพท์หา|ต่อสายหา|โทรออกหา|โทร)\s*(.+?)(?:\s*(?:หน่อย|ให้หน่อย|ที|ให้ที|ครับ|ค่ะ|นะ|ด้วย))*$/i);
+    if (callMatch && callMatch[1] && !/^(?:ยังไง|อะไร|ทำไม|ได้ไหม)/.test(callMatch[1])) {
+      return await runSingleAction({ type: 'call', args: [callMatch[1].trim()] }, t);
+    }
+
+    // 3. นำทาง Google Maps + เส้นทางที่ดีที่สุด
+    const navMatch = t.match(/^(?:อลิส\s*)?(?:ช่วย\s*)?(?:เปิด\s*(?:กูเกิล\s*)?(?:แมพ|map|maps|แผนที่)\s*)?(?:นำทาง|หาเส้นทาง|ค้นหาเส้นทาง|ไปเส้นทาง)(?:ที่ดีที่สุด|ที่เร็วที่สุด)?\s*(?:ไป|ไปยัง|ไปที่)?\s*(.+?)(?:\s*(?:หน่อย|ให้หน่อย|ที|ให้ที|ครับ|ค่ะ|ด้วย))*$/i);
+    if (navMatch && navMatch[1] && navMatch[1].trim().length >= 2) {
+      const dest = navMatch[1].replace(/(?:ด้วย|โดย)?(?:มอเตอร์ไซค์|รถยนต์|เดินเท้า)/g, '').trim();
+      const mode = /มอเตอร์ไซค์/.test(t) ? 'l' : (/เดิน/.test(t) ? 'w' : 'd');
+      return await runSingleAction({ type: 'navigate', args: [dest, mode] }, t);
+    }
+
+    // 4. สภาพอากาศ (ใช้ GPS จริง + เปิดแอปสภาพอากาศถ้าขอ)
+    if (/(?:สภาพอากาศ|พยากรณ์อากาศ|อากาศวันนี้|วันนี้อากาศ|ฝนจะตกไหม|อากาศเป็นยังไง|อากาศแถวนี้|เช็กอากาศ|เช็คอากาศ)/i.test(t)) {
+      const openAppAlso = /เปิด(?:แอป)?(?:สภาพ)?อากาศ/.test(t);
+      const cityMatch = t.match(/(?:ที่|จังหวัด|แถว)\s*([ก-๙a-zA-Z]{2,30})/);
+      const city = cityMatch && !/^(?:นี่|นี้|บ้าน|อยู่)$/.test(cityMatch[1]) ? cityMatch[1] : 'current';
+      return await runSingleAction({ type: 'weather', args: [city, openAppAlso ? 'open_app' : ''] }, t);
+    }
+
+    // 5. ตั้งนาฬิกาปลุก
+    if (/^(?:อลิส\s*)?(?:ช่วย\s*)?ตั้ง(?:นาฬิกา)?ปลุก/i.test(t)) {
+      const tm = parseThaiAlarmTime(t);
+      if (tm) return await runSingleAction({ type: 'alarm', args: [String(tm.hour), String(tm.minute), 'อลิสปลุก'] }, t);
+    }
+
+    // 6. เปิดแอปต่างๆ ในมือถือ (รองรับทั้งมีเว้นวรรคและไม่มีเว้นวรรค เช่น "เปิดเฟซบุ๊ก", "เปิดไลน์")
+    const openMatch = t.match(/^(?:อลิส\s*)?(?:ช่วย\s*)?เปิด\s*(แอป|แอพ|โปรแกรม)?\s*([ก-๙a-zA-Z0-9 ._-]{2,40}?)(?:\s*(?:หน่อย|ให้หน่อย|ที|ให้ที|ครับ|ค่ะ|ด้วย))*$/i);
+    if (openMatch && openMatch[2]) {
+      const explicitAppWord = !!openMatch[1];
+      const target = openMatch[2].trim();
+      const nonApp = /^(?:ไมค์|เสียง|เพลง|ไฟ|ประตู|แอร์|ทีวี|พัดลม|น้ำ|ใจ|ตา|เผย|กว้าง|รับ|โอกาส|สอน|ร้าน|บัญชี)/.test(target);
+      const knownApp = /(?:facebook|เฟซ|เฟส|messenger|แมสเซน|line|ไลน์|youtube|ยูทู|tiktok|ติ๊ก|instagram|ไอจี|อินสตา|maps?|แมพ|แผนที่|weather|อากาศ|chrome|โครม|gmail|จีเมล|อีเมล|spotify|สปอติ|shopee|ช้อปปี้|lazada|ลาซาด้า|grab|แกร็บ|whatsapp|telegram|twitter|ทวิต|camera|กล้อง|settings|ตั้งค่า|calculator|เครื่องคิดเลข|gallery|แกลเลอรี่|รูปภาพ|calendar|ปฏิทิน|clock|alarm|นาฬิกา|kplus|เคพลัส|scb|ไทยพาณิชย์|กรุงไทย|truemoney|ทรูมันนี่)/i.test(target);
+      if (!nonApp && (explicitAppWord || knownApp)) {
+        return await runSingleAction({ type: 'open_app', args: [target] }, t);
+      }
+    }
+
+    return null;
   }
 
   /* ============================== CONVERSATION ============================== */
@@ -1946,6 +2335,7 @@ ${depthRule}
         smartMode: o.smartMode || cfg.smartMode,
         model: o.model || cfg.model,
         apiKey: o.apiKey !== undefined ? o.apiKey : cfg.apiKey,
+        deviceCtx: o.deviceCtx || null,
         saveToCloud: !!cfg.cloudSync && !o.testOnly,
         testOnly: !!o.testOnly
       })
@@ -1955,7 +2345,12 @@ ${depthRule}
     if (out.error) return { ok: false, error: 'เชื่อมต่อเซิร์ฟเวอร์ Vercel ไม่สำเร็จ', retryDirect: true };
     const d = out.data || {};
     if (out.res.ok && d.ok && d.text) {
-      return { ok: true, text: d.text, provider: d.provider, model: d.model, savedToCloud: !!d.savedToCloud, ms: d.ms };
+      return {
+        ok: true, text: d.text, provider: d.provider, model: d.model,
+        actions: Array.isArray(d.actions) ? d.actions : [],
+        learnedMemories: Array.isArray(d.learnedMemories) ? d.learnedMemories : [],
+        savedToCloud: !!d.savedToCloud, ms: d.ms
+      };
     }
     return { ok: false, status: out.res.status, error: friendlyCloudError(out.res.status, d), retryDirect: !d.provider };
   }
@@ -1990,17 +2385,28 @@ ${depthRule}
         const remaining = deadline - Date.now();
         if (remaining < 2500) break;
         const isGptOss = prov === 'groq' && /gpt-oss/i.test(m);
-        const body = { model: m, messages: [{ role: 'system', content: sys }, ...messages], temperature: smartMode === 'fast' ? 0.65 : 0.7 };
-        if (isGptOss) { body.max_completion_tokens = 1000; body.reasoning_effort = 'low'; }
-        else body.max_tokens = 1000;
+        const body = { model: m, messages: [{ role: 'system', content: sys }, ...messages], temperature: smartMode === 'fast' ? 0.6 : 0.7 };
+        if (isGptOss) { body.max_completion_tokens = 900; body.reasoning_effort = 'low'; }
+        else body.max_tokens = 900;
         const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` };
-        if (prov === 'openrouter') headers['X-Title'] = 'Alis Voice AI';
-        const out = await fetchWithTimeout(endpoint, { method: 'POST', headers, body: JSON.stringify(body) }, Math.min(13000, remaining));
+        if (prov === 'openrouter') {
+          headers['X-Title'] = 'Alis Voice AI';
+          body.provider = { sort: 'latency' };
+          body.reasoning = { exclude: true, effort: 'low' };
+        }
+        let out = await fetchWithTimeout(endpoint, { method: 'POST', headers, body: JSON.stringify(body) }, Math.min(11000, remaining));
+        if (!out.aborted && !out.timedOut && !out.error && prov === 'openrouter' && out.res && out.res.status === 400) {
+          delete body.provider; delete body.reasoning;
+          out = await fetchWithTimeout(endpoint, { method: 'POST', headers, body: JSON.stringify(body) }, Math.min(10000, Math.max(4000, deadline - Date.now())));
+        }
         if (out.aborted) return { ok: false, cancelled: true };
         if (out.timedOut) { last = { ok: false, error: 'AI ตอบช้าเกินไป (หมดเวลา)' }; continue; }
         if (out.error) { last = { ok: false, error: `เชื่อมต่อ ${prov.toUpperCase()} โดยตรงไม่สำเร็จ` }; continue; }
-        const text = extractCompatText(out.data);
-        if (out.res.ok && text) return { ok: true, text, provider: prov, model: m, direct: true };
+        const rawText = extractCompatText(out.data);
+        if (out.res.ok && rawText) {
+          const parsed = parseDirectives(rawText);
+          return { ok: true, text: parsed.text || rawText, actions: parsed.actions, learnedMemories: parsed.memories, provider: prov, model: m, direct: true };
+        }
         last = { ok: false, error: (out.data && out.data.error && out.data.error.message) || `HTTP ${out.res.status}` };
         if (out.res.status === 401 || out.res.status === 403) { last.error = `API Key ไม่ถูกต้อง (${last.error})`; break; }
       }
@@ -2015,24 +2421,27 @@ ${depthRule}
         system_instruction: { parts: [{ text: sys }] },
         contents: messages.map(x => ({ role: x.role === 'assistant' ? 'model' : 'user', parts: [{ text: x.content }] })),
         generationConfig: {
-          temperature: smartMode === 'fast' ? 0.65 : 0.7,
-          maxOutputTokens: 2048,
-          thinkingConfig: { thinkingBudget: smartMode === 'fast' ? 0 : 512 }
+          temperature: smartMode === 'fast' ? 0.6 : 0.7,
+          maxOutputTokens: 1024,
+          thinkingConfig: { thinkingBudget: 0 }
         }
       };
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`;
-      let out = await fetchWithTimeout(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify(payload) }, Math.min(14000, remaining));
+      let out = await fetchWithTimeout(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify(payload) }, Math.min(11000, remaining));
       if (!out.aborted && !out.timedOut && !out.error && out.res && out.res.status === 400 && /thinking/i.test(String(out.data && out.data.error && out.data.error.message || ''))) {
         delete payload.generationConfig.thinkingConfig;
-        out = await fetchWithTimeout(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify(payload) }, Math.min(12000, Math.max(4000, deadline - Date.now())));
+        out = await fetchWithTimeout(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify(payload) }, Math.min(10000, Math.max(4000, deadline - Date.now())));
       }
       if (out.aborted) return { ok: false, cancelled: true };
       if (out.timedOut) { last = { ok: false, error: 'AI ตอบช้าเกินไป (หมดเวลา)' }; continue; }
       if (out.error) { last = { ok: false, error: 'เชื่อมต่อ GEMINI โดยตรงไม่สำเร็จ' }; continue; }
       const d = out.data || {};
       const parts = (d.candidates && d.candidates[0] && d.candidates[0].content && d.candidates[0].content.parts) || [];
-      const text = stripThinking(parts.filter(p => p && p.text && !p.thought).map(p => p.text).join(''));
-      if (out.res.ok && text) return { ok: true, text, provider: 'gemini', model: m, direct: true };
+      const rawText = stripThinking(parts.filter(p => p && p.text && !p.thought).map(p => p.text).join(''));
+      if (out.res.ok && rawText) {
+        const parsed = parseDirectives(rawText);
+        return { ok: true, text: parsed.text || rawText, actions: parsed.actions, learnedMemories: parsed.memories, provider: 'gemini', model: m, direct: true };
+      }
       last = { ok: false, error: (d.error && d.error.message) || (d.promptFeedback && d.promptFeedback.blockReason ? `ถูกบล็อก (${d.promptFeedback.blockReason})` : `HTTP ${out.res.status}`) };
       const st = out.res.status;
       if (st === 401 || st === 403 || (st === 400 && /api[ _-]?key/i.test(last.error))) { last.error = `API Key ไม่ถูกต้อง (${last.error})`; break; }
@@ -2061,16 +2470,38 @@ ${depthRule}
     lastAiIsError = false;
     renderCaption();
     $('livePartial').textContent = '';
-    setStatus('อลิสกำลังคิดคำตอบ...');
+    setStatus('อลิสกำลังดำเนินการ...');
     updateVisualStates();
 
+    // 1. ตรวจคำสั่งควบคุมเครื่องแบบทันที (<50ms ไม่ต้องรอรอบ AI)
+    try {
+      const instant = await tryInstantCommand(text);
+      if (reqId !== activeReqId) return;
+      if (instant && instant.reply) {
+        isThinking = false;
+        const cleanReply = sanitizeForSpeech(instant.reply);
+        commitTurn(text, cleanReply);
+        lastAiText = cleanReply;
+        lastAiIsError = !instant.ok;
+        lastAcceptedText = '';
+        renderCaption();
+        updateVisualStates();
+        if (cfg.voiceOn) { setStatus('อลิสกำลังตอบ...'); speak(cleanReply); }
+        else setStatus(micActive ? STATUS_LISTENING : 'ดำเนินการเรียบร้อยแล้วค่ะ');
+        return;
+      }
+    } catch (e) {}
+
+    setStatus('อลิสกำลังคิดคำตอบ...');
     let result = { ok: false, error: 'เกิดข้อผิดพลาดไม่ทราบสาเหตุ' };
     try {
       const requestContext = buildCleanContext(text);
       const hasUserKey = detectProvider(cfg.apiKey) !== 'none';
+      const loc = isNative && nativeHas('getCachedLocationSilent') ? safeNativeJson('getCachedLocationSilent') : null;
+      const deviceCtx = loc && loc.ok && loc.city ? { city: loc.city } : null;
 
       if (hasCloudEndpoint()) {
-        result = await callCloudChat(text, requestContext);
+        result = await callCloudChat(text, requestContext, { deviceCtx });
         if (reqId !== activeReqId) return;
         if (!result.ok && !result.cancelled && result.retryDirect && hasUserKey) {
           setStatus('เซิร์ฟเวอร์ไม่ตอบ กำลังเชื่อมต่อ AI โดยตรง...');
@@ -2107,8 +2538,24 @@ ${depthRule}
     }
 
     if (result.savedToCloud && !supabaseConnected) { supabaseConnected = true; applyStatus(); }
+    if (Array.isArray(result.learnedMemories) && result.learnedMemories.length) {
+      mergeLearnedMemories(result.learnedMemories);
+    }
 
-    const reply = sanitizeForSpeech(result.text) || 'ขอโทษค่ะ อลิสไม่มีคำตอบสำหรับเรื่องนี้';
+    // 2. รันคำสั่งควบคุมมือถือที่ AI แนบมา ([[ACTION:...]])
+    let extraActionReply = '';
+    if (Array.isArray(result.actions) && result.actions.length) {
+      for (const act of result.actions.slice(0, 2)) {
+        const ar = await runSingleAction(act, text);
+        if (act.type === 'weather' && ar && ar.reply) extraActionReply = ar.reply;
+        else if (ar && !ar.ok && ar.reply) extraActionReply = ar.reply;
+      }
+    }
+
+    const baseReply = sanitizeForSpeech(result.text);
+    const reply = (extraActionReply && (!baseReply || extraActionReply.length > baseReply.length))
+      ? sanitizeForSpeech(extraActionReply)
+      : (baseReply || sanitizeForSpeech(extraActionReply) || 'ขอโทษค่ะ อลิสไม่มีคำตอบสำหรับเรื่องนี้');
     commitTurn(text, reply);
     lastAiText = reply;
     lastAiIsError = false;

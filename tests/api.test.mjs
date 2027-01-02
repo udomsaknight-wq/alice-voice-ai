@@ -23,8 +23,9 @@ const {
 } = await import('../api/_supabase.js');
 const {
   detectProvider, modelFamily, sanitizeModel, resolveKeyAndProvider, resolveProviderChain, pickModels,
-  stripThinking, cleanVoiceArtifacts, buildSystemPrompt, normalizeHistory, default: chatHandler
+  stripThinking, cleanVoiceArtifacts, parseDirectives, buildSystemPrompt, normalizeHistory, default: chatHandler
 } = await import('../api/chat.js');
+const { describeWmoThai } = await import('../api/weather.js');
 const { orderMessages, default: historyHandler } = await import('../api/history.js');
 const { default: healthHandler } = await import('../api/health.js');
 const { default: settingsHandler } = await import('../api/settings.js');
@@ -120,6 +121,16 @@ test('stripThinking removes <think> blocks cleanly', () => {
   assert.equal(stripThinking('ปกติเลยค่ะ'), 'ปกติเลยค่ะ');
 });
 
+test('parseDirectives extracts [[ACTION:...]] and [[MEM:...]] and cleans spoken text', () => {
+  const raw = 'กำลังเปิดแผนที่ไปสยามให้แล้วค่ะ [[ACTION:navigate|สยามพารากอน|d]] [[MEM:ชอบไปสยามพารากอน]]';
+  const parsed = parseDirectives(raw);
+  assert.equal(parsed.text, 'กำลังเปิดแผนที่ไปสยามให้แล้วค่ะ');
+  assert.deepEqual(parsed.actions, [{ type: 'navigate', args: ['สยามพารากอน', 'd'] }]);
+  assert.deepEqual(parsed.memories, ['ชอบไปสยามพารากอน']);
+  assert.equal(describeWmoThai(0), 'ท้องฟ้าแจ่มใส');
+  assert.equal(describeWmoThai(63), 'มีฝนตกปานกลาง');
+});
+
 test('buildSystemPrompt injects long-term memory and mode instructions safely', () => {
   const pSmart = buildSystemPrompt('คุณอุดมศักดิ์\n"test"', 'ชอบกาแฟอเมริกาโน่ไม่หวาน', 'smart');
   assert.ok(pSmart.includes('คุณอุดมศักดิ์'));
@@ -213,7 +224,7 @@ test('API handlers validate methods, OPTIONS, and missing inputs', async () => {
   await healthHandler({ method: 'GET', headers: {} }, rHealth);
   assert.equal(rHealth.result.statusCode, 200);
   assert.equal(rHealth.result.body.ok, true);
-  assert.equal(rHealth.result.body.version, '3.2.0');
+  assert.equal(rHealth.result.body.version, '4.0.1');
 
   const rEmpty = createMockRes();
   await chatHandler({ method: 'POST', headers: {}, body: { message: '   ' } }, rEmpty);
@@ -260,6 +271,9 @@ test('public/index.html inline script parses cleanly, matches android asset, and
   const bridgeMethods = [
     'saveNativeConfig', 'getNativeConfig', 'getDefaultApiBase', 'getAppVersion',
     'getTtsStatus', 'getDeviceStatus', 'hasMicPermission', 'getMediaVolume', 'setMediaVolume',
+    'openApp', 'navigateMaps', 'callContact', 'getDeviceLocation', 'getCachedLocationSilent',
+    'setAlarm', 'toggleFlashlight', 'openUrl', 'setWakeWordEnabled', 'isWakeWordEnabled',
+    'openBatterySettings', 'requestAssistantPermissions',
     'startContinuousMicSession', 'stopContinuousMicSession', 'speak', 'stopSpeaking', 'cancelSpeakingSilently'
   ];
   for (const fn of bridgeMethods) {
@@ -277,11 +291,26 @@ test('public/index.html inline script parses cleanly, matches android asset, and
   assert.ok(kt.includes('dispatchKeyEvent'), 'MainActivity.kt must intercept physical volume buttons before WebView');
   assert.ok(kt.includes('pendingSpeakWhenReady'), 'MainActivity.kt must queue speak calls while TTS is initializing');
   assert.ok(!kt.includes('didAutoRaiseVolume'), 'MainActivity.kt must NOT override user physical volume level');
+  assert.ok(kt.includes('onRenderProcessGone'), 'MainActivity.kt must recover cleanly from WebView renderer crash');
+  assert.ok(kt.includes('micReadyWatchdogRunnable'), 'MainActivity.kt must include SpeechRecognizer hang watchdog');
+  assert.ok(kt.includes('pageLoadWatchdogRunnable'), 'MainActivity.kt must include Vercel page load timeout fallback');
+  assert.ok(kt.includes('getCachedLocationInstant'), 'MainActivity.kt must use non-blocking cached location lookup');
+  assert.ok(kt.includes('isRequestingRuntimePermission'), 'MainActivity.kt must preserve continuous mic across permission dialogs');
+
+  const wakeKt = fs.readFileSync(path.join(root, 'android', 'app', 'src', 'main', 'java', 'com', 'alice', 'voiceai', 'WakeWordService.kt'), 'utf8');
+  assert.ok(wakeKt.includes('ACTION_SCREEN_OFF'), 'WakeWordService.kt must listen only when screen off/locked');
+  assert.ok(wakeKt.includes('ACTION_USER_PRESENT'), 'WakeWordService.kt must stop immediately on screen unlock');
+  assert.ok(wakeKt.includes('isInPhoneCall'), 'WakeWordService.kt must avoid microphone conflict during phone calls');
+
+  const devKt = fs.readFileSync(path.join(root, 'android', 'app', 'src', 'main', 'java', 'com', 'alice', 'voiceai', 'DeviceController.kt'), 'utf8');
+  assert.ok(devKt.includes('getCachedLocationInstant'), 'DeviceController.kt must provide instant non-blocking location cache');
+  assert.ok(devKt.includes('fun shutdown('), 'DeviceController.kt must shut down background executor on destroy');
 
   // Verify every callback invoked by MainActivity.kt is defined on window in public/index.html
   const jsCallbacks = [
     'onNativeBackPress', 'onNativeMicLevel', 'onNativePartialSpeech',
-    'onNativeFinalSpeech', 'onNativeMicSessionEnded', 'onNativeSpeakingState', 'onNativeTtsStatus'
+    'onNativeFinalSpeech', 'onNativeMicSessionEnded', 'onNativeSpeakingState',
+    'onNativeTtsStatus', 'onNativeWakeTriggered', 'onNativePermissionResult'
   ];
   for (const cb of jsCallbacks) {
     assert.ok(pubHtml.includes(`window.${cb}`), `public/index.html missing window.${cb}`);

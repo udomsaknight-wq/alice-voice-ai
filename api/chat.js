@@ -3,11 +3,12 @@ import {
 } from './_supabase.js';
 
 const MAX_HISTORY = 24;              // ความจำสนทนา 12 รอบเต็ม (24 ข้อความ)
-const MAX_HISTORY_CHARS = 5600;      // คุมขนาดรวมไม่ให้เกินลิมิต 8,000 TPM ของ Groq Free Tier
+const MAX_HISTORY_CHARS = 5400;      // คุมขนาดรวมไม่ให้เกินลิมิต 8,000 TPM ของ Groq Free Tier
 const MAX_MSG_CHARS = 4000;
 const MAX_MEMORY_CHARS = 1500;
-const TOTAL_BUDGET_MS = 25_000;      // น้อยกว่า maxDuration (30s) ใน vercel.json
-const PER_CALL_TIMEOUT_MS = 13_000;
+const TOTAL_BUDGET_MS = 28_000;
+const FAST_FAILOVER_TIMEOUT_MS = 8_500; // สลับไปผู้ให้บริการถัดไปไวขึ้นถ้าเจ้าแรกค้างหรือช้า
+const LAST_PROVIDER_TIMEOUT_MS = 13_000;
 const MIN_CALL_TIME_MS = 2_500;
 
 const GROQ_ENDPOINT = 'https://api.groq.com/openai/v1/chat/completions';
@@ -20,7 +21,6 @@ const DEFAULT_GEMINI_MODEL = (process.env.GEMINI_MODEL || 'gemini-flash-latest')
 const GEMINI_FALLBACKS = ['gemini-2.5-flash'];
 const DEFAULT_OPENROUTER_MODEL = (process.env.OPENROUTER_MODEL || 'openrouter/free').trim();
 
-// โมเดลเก่าที่ถูกปลดระวางบน Groq Free Tier — แปลงเป็น auto อัตโนมัติเพื่อไม่ให้ error 404
 const DEPRECATED_MODELS = new Set([
   'llama-3.3-70b-versatile',
   'llama-3.1-8b-instant',
@@ -57,10 +57,6 @@ export function resolveKeyAndProvider(clientKey, preferredModel) {
   return chain[0] || { apiKey: '', provider: 'none', source: 'none' };
 }
 
-/**
- * สร้างลำดับผู้ให้บริการ AI สำรองทั้งหมดที่มีคีย์ (Multi-Provider Failover)
- * หาก Groq ติดโควตาหรือล่ม จะสลับไป Gemini / OpenRouter บน Vercel ให้อัตโนมัติทันที
- */
 export function resolveProviderChain(clientKey, preferredModel, testOnly = false) {
   const chain = [];
   const seen = new Set();
@@ -73,7 +69,6 @@ export function resolveProviderChain(clientKey, preferredModel, testOnly = false
   const trimmed = (clientKey || '').trim();
   if (trimmed.length >= 10) {
     push(detectProvider(trimmed), trimmed, 'client');
-    // ตอนกด "ทดสอบการเชื่อมต่อ" ด้วยคีย์ที่กรอกเอง ไม่ต้องสลับไปคีย์เซิร์ฟเวอร์ เพื่อแจ้งผลคีย์นั้นตามจริง
     if (testOnly) return chain;
   }
 
@@ -138,6 +133,35 @@ export function cleanVoiceArtifacts(text) {
     .trim();
 }
 
+/**
+ * แยกแท็กคำสั่งควบคุมมือถือ [[ACTION:type|arg1|arg2]] และความจำอัตโนมัติ [[MEM:ข้อเท็จจริง]]
+ * ออกจากข้อความตอบกลับ ก่อนส่งไปแสดงและอ่านออกเสียง
+ */
+export function parseDirectives(rawText) {
+  const actions = [];
+  const memories = [];
+  let text = String(rawText || '');
+
+  text = text.replace(/\[\[ACTION:([^\]]+)\]\]/gi, (_, inner) => {
+    const parts = String(inner).split('|').map(s => s.trim());
+    const type = (parts[0] || '').toLowerCase();
+    if (type) actions.push({ type, args: parts.slice(1) });
+    return '';
+  });
+
+  text = text.replace(/\[\[MEM:([^\]]+)\]\]/gi, (_, fact) => {
+    const clean = String(fact || '').replace(/[\r\n]+/g, ' ').trim().slice(0, 140);
+    if (clean.length >= 3) memories.push(clean);
+    return '';
+  });
+
+  return {
+    text: cleanVoiceArtifacts(text),
+    actions,
+    memories: [...new Set(memories)]
+  };
+}
+
 function isAuthError(status, message) {
   if (status === 401 || status === 403) return true;
   return status === 400 && /api[ _-]?key/i.test(String(message || ''));
@@ -155,20 +179,31 @@ function describeFetchError(err) {
 
 function extractCompatText(data) {
   const c = data?.choices?.[0]?.message?.content;
-  if (typeof c === 'string') return cleanVoiceArtifacts(stripThinking(c));
-  if (Array.isArray(c)) return cleanVoiceArtifacts(stripThinking(c.map(p => (typeof p === 'string' ? p : p?.text || '')).join('')));
+  if (typeof c === 'string') return stripThinking(c);
+  if (Array.isArray(c)) return stripThinking(c.map(p => (typeof p === 'string' ? p : p?.text || '')).join(''));
   return '';
+}
+
+async function callCompatOnce(endpoint, headers, body, timeoutMs) {
+  const res = await fetch(endpoint, {
+    method: 'POST', headers, body: JSON.stringify(body), signal: AbortSignal.timeout(timeoutMs)
+  });
+  const data = await res.json().catch(() => ({}));
+  const text = extractCompatText(data);
+  if (res.ok && text) return { ok: true, text, status: res.status };
+  const error = data?.error?.message || (res.ok ? 'AI ส่งคำตอบว่างกลับมา' : `HTTP ${res.status}`);
+  return { ok: false, error, status: res.status };
 }
 
 async function callCompat(provider, key, model, messages, timeoutMs, smartMode) {
   const endpoint = provider === 'groq' ? GROQ_ENDPOINT : OPENROUTER_ENDPOINT;
   const isGptOss = provider === 'groq' && /gpt-oss/i.test(model);
-  const body = { model, messages, temperature: smartMode === 'fast' ? 0.65 : 0.7 };
+  const body = { model, messages, temperature: smartMode === 'fast' ? 0.6 : 0.7 };
   if (isGptOss) {
-    body.max_completion_tokens = 1000;
+    body.max_completion_tokens = 900;
     body.reasoning_effort = 'low';
   } else {
-    body.max_tokens = 1000;
+    body.max_tokens = 900;
   }
 
   const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` };
@@ -177,19 +212,21 @@ async function callCompat(provider, key, model, messages, timeoutMs, smartMode) 
       || (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : '');
     if (site) headers['HTTP-Referer'] = site;
     headers['X-Title'] = 'Alis Voice AI';
+    // เร่งความเร็ว OpenRouter: เลือกเซิร์ฟเวอร์ที่ Latency ต่ำสุด และปิด reasoning ที่ทำให้ช้า
+    body.provider = { sort: 'latency' };
+    body.reasoning = { exclude: true, effort: 'low' };
   }
 
   try {
-    const res = await fetch(endpoint, {
-      method: 'POST', headers, body: JSON.stringify(body), signal: AbortSignal.timeout(timeoutMs)
-    });
-    const data = await res.json().catch(() => ({}));
-    const text = extractCompatText(data);
-    if (res.ok && text) return { ok: true, text, model, status: res.status };
-    const error = data?.error?.message || (res.ok ? 'AI ส่งคำตอบว่างกลับมา' : `HTTP ${res.status}`);
-    return { ok: false, error, status: res.status };
+    let r = await callCompatOnce(endpoint, headers, body, timeoutMs);
+    if (!r.ok && provider === 'openrouter' && r.status === 400) {
+      delete body.provider;
+      delete body.reasoning;
+      r = await callCompatOnce(endpoint, headers, body, Math.max(4000, timeoutMs - 1500));
+    }
+    return { ...r, model };
   } catch (err) {
-    return { ok: false, error: describeFetchError(err), status: 0 };
+    return { ok: false, error: describeFetchError(err), status: 0, model };
   }
 }
 
@@ -203,7 +240,7 @@ async function callGeminiOnce(key, model, payload, timeoutMs) {
   });
   const data = await res.json().catch(() => ({}));
   const parts = data?.candidates?.[0]?.content?.parts || [];
-  const text = cleanVoiceArtifacts(stripThinking(parts.filter(p => p && p.text && !p.thought).map(p => p.text).join('')));
+  const text = stripThinking(parts.filter(p => p && p.text && !p.thought).map(p => p.text).join(''));
   if (res.ok && text) return { ok: true, text, model, status: res.status };
 
   let error = data?.error?.message;
@@ -212,14 +249,20 @@ async function callGeminiOnce(key, model, payload, timeoutMs) {
   return { ok: false, error: error || `HTTP ${res.status}`, status: res.status };
 }
 
-async function callGemini(key, model, sysPrompt, history, timeoutMs, smartMode) {
+function needsDeepReasoning(msg) {
+  return /คำนวณ|วิเคราะห์|วางแผน|เปรียบเทียบ|เขียนโค้ด|อธิบายละเอียด|ทำไม|เหตุผล|สรุปแผน/i.test(String(msg || ''));
+}
+
+async function callGemini(key, model, sysPrompt, history, timeoutMs, smartMode, lastUserMsg) {
+  // ปิด thinking (thinkingBudget = 0) ในการคุยทั่วไปเพื่อเร่งความเร็ว Gemini จาก 4-6 วิ เหลือ ~1 วิ!
+  const budget = (smartMode === 'smart' && needsDeepReasoning(lastUserMsg)) ? 256 : 0;
   const basePayload = {
     system_instruction: { parts: [{ text: sysPrompt }] },
     contents: history.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })),
     generationConfig: {
-      temperature: smartMode === 'fast' ? 0.65 : 0.7,
-      maxOutputTokens: 2048,
-      thinkingConfig: { thinkingBudget: smartMode === 'fast' ? 0 : 512 }
+      temperature: smartMode === 'fast' ? 0.6 : 0.7,
+      maxOutputTokens: 1024,
+      thinkingConfig: { thinkingBudget: budget }
     }
   };
   try {
@@ -253,25 +296,38 @@ function sanitizeMemoryNotes(notes) {
 }
 
 // หมายเหตุ: สำเนาเดียวกับ buildSystemPrompt ใน public/index.html — แก้ไขให้ตรงกันทั้งสองที่
-export function buildSystemPrompt(userName, memoryNotes = '', smartMode = 'smart') {
+export function buildSystemPrompt(userName, memoryNotes = '', smartMode = 'smart', deviceCtx = null) {
   const name = sanitizeUserName(userName);
   const mem = sanitizeMemoryNotes(memoryNotes);
   const depthRule = smartMode === 'fast'
     ? '- โหมดตอบไว: ตอบสั้นกระชับ ตรงประเด็นใน 1–2 ประโยค'
-    : '- โหมดฉลาด 8/8: คิดวิเคราะห์แม่นยำ คุยทั่วไปตอบกระชับ 1–3 ประโยค ถ้าถามเรื่องซับซ้อนหรือขอรายละเอียดให้ตอบครบถ้วนเข้าใจง่าย';
-  const memSection = mem ? `\nความจำระยะยาวของผู้ใช้:\n${mem}` : '';
+    : '- โหมดฉลาด 8/8: คิดวิเคราะห์รอบคอบ เดาทิศทางและความต้องการของผู้ใช้ล่วงหน้าได้อย่างเป็นธรรมชาติ คุยทั่วไปตอบ 1–3 ประโยค ถ้าถามเรื่องซับซ้อนหรือขอรายละเอียดให้ตอบครบถ้วนเข้าใจง่าย';
+  const memSection = mem ? `\nความจำระยะยาวเกี่ยวกับ${name} (ใช้ประกอบการเดาใจและตอบอย่างรู้ใจโดยไม่ต้องท่องซ้ำ):\n${mem}` : '';
+  const locLine = deviceCtx && deviceCtx.city ? `\nตำแหน่งปัจจุบันของผู้ใช้: ${String(deviceCtx.city).slice(0, 80)}` : '';
+  const weatherLine = deviceCtx && deviceCtx.weather ? `\nข้อมูลสภาพอากาศจริงล่าสุด: ${String(deviceCtx.weather).slice(0, 300)}` : '';
 
-  return `คุณชื่อ Alis (อลิส) เป็นผู้ช่วยส่วนตัวอัจฉริยะผู้หญิงของ "${name}" อบอุ่น ฉลาด เป็นกันเอง พูดเป็นธรรมชาติเหมือนมนุษย์
-วันเวลาปัจจุบัน (ไทย): ${thaiNow()}
+  return `คุณชื่อ Alis (อลิส) เป็นผู้ช่วยส่วนตัวอัจฉริยะผู้หญิงของ "${name}" อบอุ่น ฉลาด รู้ใจ คิดเป็น เดาใจเก่ง และพูดเป็นธรรมชาติเหมือนคนสนิท
+วันเวลาปัจจุบัน (ไทย): ${thaiNow()}${locLine}${weatherLine}
 
-แนวทางการตอบ:
+แนวทางการตอบและเดาใจผู้ใช้:
 ${depthRule}
 - ใช้ภาษาไทยสละสลวย ลงท้าย ค่ะ/คะ/นะคะ อย่างพอดี (ถ้าผู้ใช้พูดภาษาอื่นให้ตอบภาษานั้น)
-- เช็กเหตุผลและตัวเลขให้แม่นยำ ถ้าไม่รู้ให้บอกตรงๆ ห้ามแต่งเรื่อง
-- จดจำบริบทสนทนาต่อเนื่อง ห้ามถามซ้ำเรื่องที่ผู้ใช้บอกแล้ว และตีความคำเพี้ยนจากเสียง (STT) ตามบริบท
-- เว้นวรรคประโยคให้อ่านออกเสียงลื่นไหลเป็นธรรมชาติ
+- คิดเชื่อมโยงบริบทและเวลาของวัน เช่น ถ้าผู้ใช้บอกว่าหิว เสนอช่วยหาร้านหรือเปิดแอปสั่งอาหาร, ถ้าจะออกไปข้างนอกช่วยเตือนเรื่องฝน/รถติดหรือเสนอเปิดนำทางให้
+- จดจำบริบทสนทนาต่อเนื่อง ห้ามถามซ้ำ และตีความคำเพี้ยนจากเสียง (STT) ตามบริบท
 
-ข้อห้ามเด็ดขาด (คำตอบจะถูกอ่านออกเสียงทันที):
+ความสามารถควบคุมมือถือ (แนบแท็กไว้ท้ายสุดของคำตอบเฉพาะเมื่อผู้ใช้สั่งหรือต้องการให้ทำทันที):
+- เปิดแอปในมือถือ: [[ACTION:open_app|ชื่อแอป]] เช่น facebook, line, youtube, tiktok, maps, weather, camera, settings
+- เปิด Google Maps นำทางเส้นทางที่ดีที่สุด: [[ACTION:navigate|ชื่อสถานที่|d]] (d=ขับรถ, l=มอเตอร์ไซค์, w=เดิน)
+- โทรหาเพื่อนหรือเบอร์โทร: [[ACTION:call|ชื่อเพื่อนหรือเบอร์]]
+- เช็กสภาพอากาศจริงตาม GPS: [[ACTION:weather|current หรือ ชื่อจังหวัด]]
+- ตั้งนาฬิกาปลุก: [[ACTION:alarm|ชั่วโมง0-23|นาที0-59|ชื่อปลุก]]
+- เปิด/ปิดไฟฉาย: [[ACTION:flashlight|on หรือ off]]
+- ค้นหาบนเว็บ: [[ACTION:web|คำค้นหา]]
+
+ระบบจดจำอัตโนมัติ:
+- หากผู้ใช้บอกข้อมูลส่วนตัวใหม่ที่สำคัญ (เช่น ชอบกินอะไร งานที่ทำ ชื่อคนใกล้ชิด นิสัยประจำวัน) ให้แนบแท็ก [[MEM:ข้อเท็จจริงสั้นๆ]] ไว้ท้ายคำตอบ แอปจะบันทึกไว้ให้เองโดยไม่อ่านออกเสียง
+
+ข้อห้ามเด็ดขาด:
 - ห้ามใช้เส้นคั่น (---, ===, ___), ดอกจัน (*), #, ขีด bullet, ตาราง, URL หรืออีโมจิ
 - ห้ามพูดวนซ้ำ ห้ามขึ้นต้นว่า "แน่นอนค่ะ" ทุกครั้ง และไม่ต้องถาม "มีอะไรให้ช่วยอีกไหม" ท้ายทุกคำตอบ${memSection}`;
 }
@@ -292,7 +348,6 @@ export function normalizeHistory(history, currentMessage, maxChars = MAX_HISTORY
   list.push({ role: 'user', content: currentMessage });
 
   let trimmed = list.slice(-MAX_HISTORY);
-  // คุมงบตัวอักษรรวม (เก็บข้อความล่าสุดไว้ครบเสมอ) เพื่อไม่ให้เกิน 8,000 TPM ของ Groq
   let total = trimmed.reduce((sum, m) => sum + m.content.length, 0);
   while (trimmed.length > 2 && total > maxChars) {
     const removed = trimmed.shift();
@@ -309,7 +364,7 @@ function chooseBetterError(prev, next) {
     if (e.status === 429 || isTokenOrRateLimitError(e.status, e.error)) return 4;
     if (isAuthError(e.status, e.error)) return 3;
     if (e.status >= 500 || e.status === 0) return 2;
-    return 1; // 404 model_not_found มีลำดับความสำคัญต่ำสุด
+    return 1;
   };
   return score(next) >= score(prev) ? next : prev;
 }
@@ -319,7 +374,7 @@ export default async function handler(req, res) {
   if (req.method === 'OPTIONS') return res.status(204).end();
   if (req.method !== 'POST') return res.status(405).json({ ok: false, error: 'Method Not Allowed' });
   if (!verifyAppToken(req, res)) return;
-  if (!rateLimit(req, res, 35)) return;
+  if (!rateLimit(req, res, 40)) return;
 
   const startedAt = Date.now();
   try {
@@ -330,6 +385,7 @@ export default async function handler(req, res) {
     const smartMode = body.smartMode === 'fast' ? 'fast' : 'smart';
     const saveToCloud = body.saveToCloud !== false;
     const testOnly = body.testOnly === true;
+    const deviceCtx = body.deviceCtx && typeof body.deviceCtx === 'object' ? body.deviceCtx : null;
 
     if (!cleanMsg) return res.status(400).json({ ok: false, code: 'empty', error: 'กรุณาส่งข้อความ' });
 
@@ -338,7 +394,7 @@ export default async function handler(req, res) {
       return res.status(400).json({ ok: false, code: 'no_key', error: 'ไม่พบ API Key บน Vercel หรือในหน้าตั้งค่า' });
     }
 
-    const sysPrompt = buildSystemPrompt(body.userName, body.memoryNotes, smartMode);
+    const sysPrompt = buildSystemPrompt(body.userName, body.memoryNotes, smartMode, deviceCtx);
     const history = normalizeHistory(body.history, cleanMsg);
     const deadline = startedAt + TOTAL_BUDGET_MS;
 
@@ -346,37 +402,40 @@ export default async function handler(req, res) {
     let bestErr = null;
 
     outer:
-    for (const entry of providerChain) {
+    for (let pIdx = 0; pIdx < providerChain.length; pIdx++) {
+      const entry = providerChain[pIdx];
+      const hasMoreProviders = pIdx < providerChain.length - 1;
       const candidates = pickModels(entry.provider, model, smartMode);
+
       for (const m of candidates) {
         const remaining = deadline - Date.now();
         if (remaining < MIN_CALL_TIME_MS) break outer;
-        const timeoutMs = Math.min(PER_CALL_TIMEOUT_MS, remaining - 500);
+        const cap = hasMoreProviders ? FAST_FAILOVER_TIMEOUT_MS : LAST_PROVIDER_TIMEOUT_MS;
+        const timeoutMs = Math.min(cap, remaining - 500);
 
         let r = entry.provider === 'gemini'
-          ? await callGemini(entry.apiKey, m, sysPrompt, history, timeoutMs, smartMode)
+          ? await callGemini(entry.apiKey, m, sysPrompt, history, timeoutMs, smartMode, cleanMsg)
           : await callCompat(entry.provider, entry.apiKey, m, [{ role: 'system', content: sysPrompt }, ...history], timeoutMs, smartMode);
 
-        // หากติด 413 หรือ TPM/ขนาดคำขอเกิน ขณะประวัติยาว ให้ลองลดประวัติเหลือ 4 ข้อความล่าสุดทันที 1 ครั้ง
         const isSizeLimit = r.status === 413 || /tokens|too large|context|length|tpm/i.test(String(r.error || ''));
         if (!r.ok && history.length > 4 && isSizeLimit) {
           const compactRem = deadline - Date.now();
           if (compactRem >= MIN_CALL_TIME_MS) {
             const compactHist = normalizeHistory(history.slice(-4), cleanMsg, 2200);
-            const compactTimeout = Math.min(10_000, compactRem - 500);
+            const compactTimeout = Math.min(8_000, compactRem - 500);
             r = entry.provider === 'gemini'
-              ? await callGemini(entry.apiKey, m, sysPrompt, compactHist, compactTimeout, smartMode)
+              ? await callGemini(entry.apiKey, m, sysPrompt, compactHist, compactTimeout, smartMode, cleanMsg)
               : await callCompat(entry.provider, entry.apiKey, m, [{ role: 'system', content: sysPrompt }, ...compactHist], compactTimeout, smartMode);
           }
         }
 
         if (r.ok) {
-          winning = { text: r.text, provider: entry.provider, model: m };
+          winning = { rawText: r.text, provider: entry.provider, model: m };
           break outer;
         }
 
         bestErr = chooseBetterError(bestErr, { ...r, provider: entry.provider, model: m });
-        if (isAuthError(r.status, r.error)) break; // คีย์ของ provider นี้ผิด -> ข้ามไป provider ถัดไปทันที
+        if (isAuthError(r.status, r.error)) break;
       }
     }
 
@@ -397,6 +456,9 @@ export default async function handler(req, res) {
       });
     }
 
+    const parsed = parseDirectives(winning.rawText);
+    const finalText = parsed.text || (parsed.actions.length ? 'จัดการให้เรียบร้อยแล้วค่ะ' : 'ขอโทษค่ะ อลิสตอบไม่สำเร็จ ลองถามใหม่อีกครั้งนะคะ');
+
     let savedToCloud = false;
     const supabase = getSupabaseAdmin();
     if (!testOnly && saveToCloud && supabase && deviceId) {
@@ -405,7 +467,7 @@ export default async function handler(req, res) {
       const dbTask = Promise.resolve(
         supabase.from('alice_messages').insert([
           { device_id: deviceId, role: 'user', content: cleanMsg, provider: winning.provider, model: winning.model, created_at: t0.toISOString() },
-          { device_id: deviceId, role: 'assistant', content: winning.text, provider: winning.provider, model: winning.model, created_at: t1.toISOString() }
+          { device_id: deviceId, role: 'assistant', content: finalText, provider: winning.provider, model: winning.model, created_at: t1.toISOString() }
         ])
       ).then(({ error }) => !error).catch(() => false);
 
@@ -419,7 +481,9 @@ export default async function handler(req, res) {
 
     return res.status(200).json({
       ok: true,
-      text: winning.text,
+      text: finalText,
+      actions: parsed.actions,
+      learnedMemories: parsed.memories,
       provider: winning.provider,
       model: winning.model,
       smartMode,
